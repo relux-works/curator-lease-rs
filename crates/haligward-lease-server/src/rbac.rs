@@ -192,7 +192,17 @@ pub(crate) fn resolve(
                     .unwrap_or_default(),
             ));
         }
-        "service.status" | "audit.list" | "rbac.grant" | "rbac.revoke" | "rbac.list" => {
+        "resource.list" => {
+            if data.contains_key("tag") {
+                return Ok(field("tag")
+                    .filter(|s| valid_tag_or_resource_id(s))
+                    .map(found)
+                    .unwrap_or_default());
+            }
+            return Ok(found(String::new()));
+        }
+        "service.status" | "pool.list" | "audit.list" | "rbac.grant" | "rbac.revoke"
+        | "rbac.list" => {
             return Ok(found(String::new()));
         }
         "eviction.list" if !data.contains_key("lease_id") => return Ok(found(String::new())),

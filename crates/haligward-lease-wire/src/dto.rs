@@ -120,6 +120,40 @@ pub struct ResourceRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PoolListItem {
+    pub tag: String,
+    pub mode: String,
+    pub max_active: Option<i64>,
+    pub max_lease_ns: i64,
+    pub max_total_lease_ns: i64,
+    pub max_wait_ns: i64,
+    pub priority: i64,
+    pub active_count: i64,
+    pub available_count: i64,
+    pub queued_count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActiveLeaseSummary {
+    pub lease_id: String,
+    pub holder_id: Option<String>,
+    pub hard_end_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceListItem {
+    pub id: String,
+    pub tag: String,
+    pub mode: String,
+    pub state: String,
+    pub fencing_token: i64,
+    pub active_lease: Option<ActiveLeaseSummary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PoolRecord {
     pub tag: String,
     pub mode: String,
@@ -276,7 +310,9 @@ pub fn action_for_op(op: &str) -> Option<LeaseAction> {
         "resource.disable" => Some(LeaseAction::ResourceDisable),
         "resource.enable" => Some(LeaseAction::ResourceEnable),
         "resource.recover" => Some(LeaseAction::ResourceRecover),
+        "resource.list" => Some(LeaseAction::QueueStatus),
         "pool.configure" => Some(LeaseAction::PoolConfigure),
+        "pool.list" => Some(LeaseAction::ServiceStatus),
         "lease.acquire" => Some(LeaseAction::LeaseAcquire),
         "lease.wait" => Some(LeaseAction::LeaseWait),
         "lease.renew" => Some(LeaseAction::LeaseRenew),

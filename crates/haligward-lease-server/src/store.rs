@@ -6,7 +6,11 @@ use std::sync::{Arc, Mutex};
 use haligward_lease_core::{
     FencingToken, LeaseFencingToken, PoolMode, ResourceSnapshot, ResourceState,
 };
-use haligward_lease_wire::{Grant, LeaseRecord, RequestRecord, ResourceRecord};
+use haligward_lease_wire::{
+    ActiveLeaseSummary, Grant, LeaseRecord, MAX_FRAME_BYTES, PoolListItem, RequestRecord,
+    ResourceListItem, ResourceRecord, WireResponse, valid_lease_id, valid_requester_id,
+    valid_resource_id_or_legacy, valid_tag_or_resource_id, valid_utc_timestamp,
+};
 use rand::RngCore;
 use rusqlite::{Connection, Params, TransactionBehavior, params, types::ValueRef};
 use serde::{Deserialize, de::DeserializeOwned};
@@ -327,6 +331,78 @@ impl Store {
     }
 }
 
+fn fits_wire_frame(op: &str, data: &Data) -> bool {
+    let response = WireResponse::ok(op, None, "ok", data.clone());
+    serde_json::to_vec(&response).is_ok_and(|bytes| bytes.len() <= MAX_FRAME_BYTES)
+}
+
+fn fit_list_response<T: serde::Serialize>(
+    op: &str,
+    field: &str,
+    items: &[T],
+    limit: Option<i64>,
+) -> StoreOutcome {
+    match limit {
+        None => {
+            let mut data = Map::new();
+            let Ok(value) = serde_json::to_value(items) else {
+                return StoreOutcome::error("storage_unavailable");
+            };
+            data.insert(field.to_owned(), value);
+            if fits_wire_frame(op, &data) {
+                StoreOutcome::ok("ok", data)
+            } else {
+                StoreOutcome::error("frame_too_large")
+            }
+        }
+        Some(lim) => {
+            let max_items = usize::try_from(lim).unwrap_or(0);
+            let truncated_by_limit = items.len() > max_items;
+            let capped = &items[..items.len().min(max_items)];
+            let build = |count: usize| -> Option<Data> {
+                let mut data = Map::new();
+                data.insert(
+                    field.to_owned(),
+                    serde_json::to_value(&capped[..count]).ok()?,
+                );
+                data.insert(
+                    "has_more".to_owned(),
+                    Value::Bool(truncated_by_limit || count < capped.len()),
+                );
+                Some(data)
+            };
+            if capped.is_empty() {
+                return build(0).filter(|d| fits_wire_frame(op, d)).map_or_else(
+                    || StoreOutcome::error("frame_too_large"),
+                    |d| StoreOutcome::ok("ok", d),
+                );
+            }
+            if let Some(full) = build(capped.len())
+                && fits_wire_frame(op, &full)
+            {
+                return StoreOutcome::ok("ok", full);
+            }
+            let mut lo = 0_usize;
+            let mut hi = capped.len();
+            while lo < hi {
+                let mid = lo + (hi - lo).div_ceil(2);
+                if build(mid).is_some_and(|d| fits_wire_frame(op, &d)) {
+                    lo = mid;
+                } else {
+                    hi = mid - 1;
+                }
+            }
+            if lo == 0 {
+                return StoreOutcome::error("frame_too_large");
+            }
+            build(lo).map_or_else(
+                || StoreOutcome::error("storage_unavailable"),
+                |d| StoreOutcome::ok("ok", d),
+            )
+        }
+    }
+}
+
 impl LeaseStore for Store {
     fn acquire(&self, input: AcquireInput) -> StoreOutcome {
         crate::scheduler::acquire(self, input)
@@ -352,6 +428,198 @@ impl LeaseStore for Store {
     }
     fn configure_pool(&self, input: PoolPolicyInput) -> StoreOutcome {
         crate::policy::configure(self, input)
+    }
+    fn list_pools(&self, after_tag: Option<&str>, limit: Option<i64>) -> StoreOutcome {
+        if limit.is_some_and(|n| !(1..=500).contains(&n))
+            || (after_tag.is_some() && limit.is_none())
+        {
+            return StoreOutcome::error("invalid_request");
+        }
+        if after_tag.is_some_and(|t| !valid_tag_or_resource_id(t)) {
+            return StoreOutcome::error("invalid_tag");
+        }
+        outcome(self.read(|db| {
+            let inconsistent: i64 = db.query_row(
+                "SELECT COUNT(*) FROM resources r JOIN pools p ON p.tag=r.tag LEFT JOIN leases l ON l.resource_id=r.id AND l.state='active' LEFT JOIN requests req ON req.request_id=l.request_id WHERE (r.state='leased' AND (l.id IS NULL OR r.fencing_token<1 OR l.fencing_token!=r.fencing_token OR req.request_id IS NULL OR req.state!='leased' OR req.tag!=r.tag OR req.outcome_code IS NOT NULL OR l.legacy_unattributed!=req.legacy_unattributed OR l.holder_id IS NOT req.requester_id)) OR (r.state!='leased' AND l.id IS NOT NULL) OR (p.mode='manual' AND r.state IN ('cleanup_pending','quarantined')) OR r.fencing_token<0",
+                [],
+                |r| r.get(0),
+            )?;
+            if inconsistent != 0 {
+                return Err(StoreError::StorageUnavailable);
+            }
+            let sample = self.sample()?;
+            let queued = crate::scheduler::live_queued_counts_by_tag(db, &sample)?;
+            let count_map = |sql: &str| -> Result<BTreeMap<String, i64>> {
+                let mut counts = BTreeMap::new();
+                for row in rows(db, sql, [])? {
+                    counts.insert(string(&row, "tag")?.to_owned(), number(&row, "cnt")?);
+                }
+                Ok(counts)
+            };
+            let active = count_map(
+                "SELECT r.tag AS tag, COUNT(*) AS cnt FROM leases l JOIN resources r ON r.id=l.resource_id WHERE l.state='active' GROUP BY r.tag",
+            )?;
+            let available = count_map(
+                "SELECT tag, COUNT(*) AS cnt FROM resources WHERE state='available' GROUP BY tag",
+            )?;
+            let pool_rows = if let Some(lim) = limit {
+                rows(
+                    db,
+                    "SELECT tag,mode,class FROM pools WHERE (?1 IS NULL OR tag>?1) ORDER BY tag COLLATE BINARY LIMIT ?2",
+                    params![after_tag, lim + 1],
+                )?
+            } else {
+                rows(
+                    db,
+                    "SELECT tag,mode,class FROM pools ORDER BY tag COLLATE BINARY",
+                    [],
+                )?
+            };
+            let mut pools = Vec::with_capacity(pool_rows.len());
+            for row in pool_rows {
+                let tag = string(&row, "tag")?.to_owned();
+                if !valid_tag_or_resource_id(&tag) {
+                    return Err(StoreError::StorageUnavailable);
+                }
+                let mode = string(&row, "mode")?.to_owned();
+                let class = match row.get("class") {
+                    Some(Value::String(s)) => Some(s.as_str()),
+                    Some(Value::Null) | None => None,
+                    _ => return Err(StoreError::StorageUnavailable),
+                };
+                let policy = crate::policy::effective(db, &tag, class)?;
+                pools.push(PoolListItem {
+                    active_count: active.get(&tag).copied().unwrap_or(0),
+                    available_count: available.get(&tag).copied().unwrap_or(0),
+                    queued_count: queued.get(&tag).copied().unwrap_or(0),
+                    tag,
+                    mode,
+                    max_active: policy.max_active,
+                    max_lease_ns: policy.max_lease_ns,
+                    max_total_lease_ns: policy.max_total_lease_ns,
+                    max_wait_ns: policy.max_wait_ns,
+                    priority: policy.priority,
+                });
+            }
+            Ok(fit_list_response("pool.list", "pools", &pools, limit))
+        }))
+    }
+    fn list_resources(
+        &self,
+        tag: Option<&str>,
+        after: Option<(&str, &str)>,
+        limit: Option<i64>,
+    ) -> StoreOutcome {
+        if limit.is_some_and(|n| !(1..=500).contains(&n)) || (after.is_some() && limit.is_none()) {
+            return StoreOutcome::error("invalid_request");
+        }
+        if tag.is_some_and(|t| !valid_tag_or_resource_id(t)) {
+            return StoreOutcome::error("invalid_tag");
+        }
+        if let Some((after_tag, after_id)) = after
+            && (!valid_tag_or_resource_id(after_tag)
+                || !valid_resource_id_or_legacy(after_id)
+                || tag.is_some_and(|t| t != after_tag))
+        {
+            return StoreOutcome::error("invalid_request");
+        }
+        outcome(self.read(|db| {
+            let res_rows = if let Some(lim) = limit {
+                let (after_tag, after_id) = match after {
+                    Some((t, i)) => (Some(t), Some(i)),
+                    None => (None, None),
+                };
+                rows(
+                    db,
+                    "SELECT r.id,r.tag,p.mode,r.state,r.fencing_token,l.id AS lease_id,l.holder_id AS holder_id,l.hard_end_at AS hard_end_at,l.fencing_token AS lease_fencing_token,l.legacy_unattributed AS lease_legacy,req.state AS req_state,req.tag AS req_tag,req.requester_id AS req_requester_id,req.legacy_unattributed AS req_legacy,req.outcome_code AS req_outcome_code FROM resources r JOIN pools p ON p.tag=r.tag LEFT JOIN leases l ON l.resource_id=r.id AND l.state='active' LEFT JOIN requests req ON req.request_id=l.request_id WHERE (?1 IS NULL OR r.tag=?1) AND (?2 IS NULL OR r.tag>?2 OR (r.tag=?2 AND r.id>?3)) ORDER BY r.tag COLLATE BINARY,r.id COLLATE BINARY LIMIT ?4",
+                    params![tag, after_tag, after_id, lim + 1],
+                )?
+            } else {
+                rows(
+                    db,
+                    "SELECT r.id,r.tag,p.mode,r.state,r.fencing_token,l.id AS lease_id,l.holder_id AS holder_id,l.hard_end_at AS hard_end_at,l.fencing_token AS lease_fencing_token,l.legacy_unattributed AS lease_legacy,req.state AS req_state,req.tag AS req_tag,req.requester_id AS req_requester_id,req.legacy_unattributed AS req_legacy,req.outcome_code AS req_outcome_code FROM resources r JOIN pools p ON p.tag=r.tag LEFT JOIN leases l ON l.resource_id=r.id AND l.state='active' LEFT JOIN requests req ON req.request_id=l.request_id WHERE (?1 IS NULL OR r.tag=?1) ORDER BY r.tag COLLATE BINARY,r.id COLLATE BINARY",
+                    [tag],
+                )?
+            };
+            let mut resources = Vec::with_capacity(res_rows.len());
+            for row in res_rows {
+                let res_id = string(&row, "id")?.to_owned();
+                let res_tag = string(&row, "tag")?.to_owned();
+                let mode = string(&row, "mode")?.to_owned();
+                let state = string(&row, "state")?.to_owned();
+                if !valid_resource_id_or_legacy(&res_id)
+                    || !valid_tag_or_resource_id(&res_tag)
+                    || (mode == "manual"
+                        && matches!(state.as_str(), "cleanup_pending" | "quarantined"))
+                {
+                    return Err(StoreError::StorageUnavailable);
+                }
+                let fencing_token = number(&row, "fencing_token")?;
+                let active_lease = match row.get("lease_id") {
+                    Some(Value::String(lease_id)) => {
+                        let lease_fencing_token = number(&row, "lease_fencing_token")?;
+                        let lease_legacy = number(&row, "lease_legacy")?;
+                        let req_legacy = number(&row, "req_legacy")?;
+                        let holder_id = match row.get("holder_id") {
+                            Some(Value::String(h)) => Some(h.clone()),
+                            Some(Value::Null) | None => None,
+                            _ => return Err(StoreError::StorageUnavailable),
+                        };
+                        let req_requester_id = match row.get("req_requester_id") {
+                            Some(Value::String(h)) => Some(h.clone()),
+                            Some(Value::Null) | None => None,
+                            _ => return Err(StoreError::StorageUnavailable),
+                        };
+                        let hard_end_at = string(&row, "hard_end_at")?.to_owned();
+                        if fencing_token < 1
+                            || lease_fencing_token != fencing_token
+                            || row.get("req_state").and_then(Value::as_str) != Some("leased")
+                            || row.get("req_tag").and_then(Value::as_str)
+                                != Some(res_tag.as_str())
+                            || !matches!(row.get("req_outcome_code"), Some(Value::Null) | None)
+                            || lease_legacy != req_legacy
+                            || (lease_legacy != 0 && lease_legacy != 1)
+                            || holder_id != req_requester_id
+                            || (lease_legacy == 1) != holder_id.is_none()
+                            || !valid_lease_id(lease_id)
+                            || !holder_id.as_deref().is_none_or(valid_requester_id)
+                            || !valid_utc_timestamp(&hard_end_at)
+                        {
+                            return Err(StoreError::StorageUnavailable);
+                        }
+                        Some(ActiveLeaseSummary {
+                            lease_id: lease_id.clone(),
+                            holder_id,
+                            hard_end_at,
+                        })
+                    }
+                    Some(Value::Null) | None => {
+                        if fencing_token < 0 {
+                            return Err(StoreError::StorageUnavailable);
+                        }
+                        None
+                    }
+                    _ => return Err(StoreError::StorageUnavailable),
+                };
+                if (state == "leased") != active_lease.is_some() {
+                    return Err(StoreError::StorageUnavailable);
+                }
+                resources.push(ResourceListItem {
+                    id: res_id,
+                    tag: res_tag,
+                    mode,
+                    state,
+                    fencing_token,
+                    active_lease,
+                });
+            }
+            Ok(fit_list_response(
+                "resource.list",
+                "resources",
+                &resources,
+                limit,
+            ))
+        }))
     }
     fn release(&self, lease_id: &str) -> StoreOutcome {
         crate::lifecycle::release(self, lease_id)

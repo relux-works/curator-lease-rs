@@ -216,3 +216,76 @@ pub fn format_utc_nanos(unix_secs: i64, subsec_nanos: u32) -> String {
     let nanos = subsec_nanos.min(999_999_999);
     format!("{year:04}-{m:02}-{d:02}T{hour:02}:{minute:02}:{second:02}.{nanos:09}Z")
 }
+
+/// Validates a canonical resource ID (1..=128 bytes) or a supported legacy oversized resource ID
+/// (129..=4096 bytes) using the exact `^[a-z0-9]+([._-][a-z0-9]+)*$` grammar.
+pub fn valid_resource_id_or_legacy(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() <= 128 {
+        return valid_tag_or_resource_id(value);
+    }
+    if bytes.len() > 4096 {
+        return false;
+    }
+    let is_alnum = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    let is_sep = |b: u8| matches!(b, b'.' | b'_' | b'-');
+    if !is_alnum(bytes[0]) || !is_alnum(bytes[bytes.len() - 1]) {
+        return false;
+    }
+    let mut prev_sep = false;
+    for &b in bytes {
+        if is_alnum(b) {
+            prev_sep = false;
+        } else if is_sep(b) && !prev_sep {
+            prev_sep = true;
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
+/// Validates a canonical 30-byte UTC RFC3339 nanosecond timestamp (`YYYY-MM-DDTHH:MM:SS.nnnnnnnnnZ`).
+pub fn valid_utc_timestamp(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 30
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || bytes[10] != b'T'
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+        || bytes[19] != b'.'
+        || bytes[29] != b'Z'
+    {
+        return false;
+    }
+    if bytes
+        .iter()
+        .enumerate()
+        .any(|(i, b)| !matches!(i, 4 | 7 | 10 | 13 | 16 | 19 | 29) && !b.is_ascii_digit())
+    {
+        return false;
+    }
+    let part = |a, b| {
+        value
+            .get(a..b)
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(0)
+    };
+    let y = part(0, 4);
+    let m = part(5, 7);
+    let d = part(8, 10);
+    let days = match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400)) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    };
+    d > 0 && d <= days && part(11, 13) < 24 && part(14, 16) < 60 && part(17, 19) < 60
+}

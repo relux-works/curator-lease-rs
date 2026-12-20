@@ -72,15 +72,35 @@ pub fn decode_response(raw: &[u8], request: &WireRequest, http: bool) -> Option<
             "code",
         ],
     )?;
-    let r: WireResponse = serde_json::from_value(v).ok()?;
+    let obj = v.as_object()?;
+    let r: WireResponse = serde_json::from_value(v.clone()).ok()?;
+    let is_list_op = matches!(request.op.as_str(), "pool.list" | "resource.list");
+    let has_nonempty_code = obj
+        .get("code")
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.is_empty());
     if r.version != 1
         || r.msg_type != "response"
         || r.request_id.as_deref() == Some("")
         || r.code.as_deref() == Some("")
+        || (r.state == "error" && !has_nonempty_code)
     {
         return None;
     }
-    let protocol = http
+    if is_list_op {
+        if obj.contains_key("request_id") {
+            return None;
+        }
+        match r.state.as_str() {
+            "ok" if !obj.contains_key("code") => {}
+            "error"
+                if has_nonempty_code
+                    && r.code.as_deref() != Some("client_interrupted")
+                    && r.data.is_empty() => {}
+            _ => return None,
+        }
+    }
+    let protocol = (http || (is_list_op && r.code.as_deref() == Some("unknown_operation")))
         && r.op == "protocol"
         && r.state == "error"
         && r.code.as_ref().is_some_and(|c| !c.is_empty());
@@ -204,8 +224,24 @@ impl UnixClient {
         }
         let mut stream = BufReader::new(stream);
         let first = tokio::select! { biased; _=cancel.cancelled()=>return interrupted(request,true), result=read_frame(&mut stream)=>result };
-        let Some(response) = first.ok().and_then(|r| decode_response(&r, request, false)) else {
-            return failure(request, "result_unknown");
+        let is_list_op = matches!(request.op.as_str(), "pool.list" | "resource.list");
+        let raw = match first {
+            Ok(raw) => raw,
+            Err(e)
+                if is_list_op
+                    && matches!(e.to_string().as_str(), "invalid_frame" | "frame_too_large") =>
+            {
+                return failure(request, "storage_unavailable");
+            }
+            Err(_) => return failure(request, "result_unknown"),
+        };
+        let Some(response) = decode_response(&raw, request, false) else {
+            let code = if is_list_op {
+                "storage_unavailable"
+            } else {
+                "result_unknown"
+            };
+            return failure(request, code);
         };
         if response.state != "queued"
             || !matches!(request.op.as_str(), "lease.acquire" | "lease.wait")
@@ -224,10 +260,16 @@ async fn read_frame(
 ) -> Result<Vec<u8>, std::io::Error> {
     let mut raw = Vec::new();
     // Include one optional CR and the newline, while bounding unterminated frames.
-    stream
+    let n = stream
         .take((MAX_FRAME_BYTES + 2) as u64)
         .read_until(b'\n', &mut raw)
         .await?;
+    if n == 0 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::UnexpectedEof,
+            "eof",
+        ));
+    }
     if raw.pop() != Some(b'\n') {
         return Err(std::io::Error::other("invalid_frame"));
     }
@@ -344,6 +386,7 @@ impl HttpClient {
                 );
             }
         };
+        let is_list_op = matches!(request.op.as_str(), "pool.list" | "resource.list");
         let mut raw = Vec::new();
         loop {
             let result = tokio::select! {biased; _=cancel.cancelled()=>return interrupted(request,true), result=response.chunk()=>result};
@@ -351,11 +394,26 @@ impl HttpClient {
                 Ok(Some(chunk)) if raw.len().saturating_add(chunk.len()) <= MAX_FRAME_BYTES => {
                     raw.extend_from_slice(&chunk)
                 }
+                Ok(Some(_)) => {
+                    return failure(
+                        request,
+                        if is_list_op {
+                            "storage_unavailable"
+                        } else {
+                            "result_unknown"
+                        },
+                    );
+                }
                 Ok(None) => break,
-                _ => return failure(request, "result_unknown"),
+                Err(_) => return failure(request, "result_unknown"),
             }
         }
-        decode_response(&raw, request, true).unwrap_or_else(|| failure(request, "result_unknown"))
+        let decode_err = if is_list_op {
+            "storage_unavailable"
+        } else {
+            "result_unknown"
+        };
+        decode_response(&raw, request, true).unwrap_or_else(|| failure(request, decode_err))
     }
 }
 pub fn valid_http_base_url(raw: &str) -> bool {

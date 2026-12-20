@@ -732,3 +732,877 @@ fn json_html_and_line_separator_escaping_matches_go() -> TestResult {
     assert!(String::from_utf8(out)?.contains(r#""value":"\u003c\u0026\u003e\u2028\u2029""#));
     Ok(())
 }
+
+#[test]
+fn self_describing_help_exits_zero_without_transport() -> TestResult {
+    // Bind a real non-blocking TCP listener so we directly observe 0 attempted I/O.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+    listener.set_nonblocking(true)?;
+    let url = format!("http://{}", listener.local_addr()?);
+    let url_args = ["--url", url.as_str(), "pool", "list", "--help"];
+
+    for (words, expected) in [
+        (&[][..], "Usage:\n  haligward-lease <command>"),
+        (&["--help"][..], "Usage:\n  haligward-lease <command>"),
+        (&["-h"][..], "Usage:\n  haligward-lease <command>"),
+        (&["help"][..], "Usage:\n  haligward-lease <command>"),
+        (
+            &["help", "--help"][..],
+            "Usage:\n  haligward-lease <command>",
+        ),
+        (&["help", "pool"][..], "haligward-lease pool <subcommand>"),
+        (
+            &["help", "pool", "list"][..],
+            "haligward-lease pool list [--json]",
+        ),
+        (&["pool", "--help"][..], "haligward-lease pool <subcommand>"),
+        (&["pool", "-h"][..], "haligward-lease pool <subcommand>"),
+        (
+            &["pool", "list", "--help"][..],
+            "haligward-lease pool list [--json]",
+        ),
+        (
+            &["help", "resource"][..],
+            "haligward-lease resource <subcommand>",
+        ),
+        (
+            &["help", "resource", "list"][..],
+            "haligward-lease resource list [--tag <pool-tag>] [--json]",
+        ),
+        (
+            &["resource", "--help"][..],
+            "haligward-lease resource <subcommand>",
+        ),
+        (
+            &["resource", "list", "-h"][..],
+            "haligward-lease resource list [--tag <pool-tag>] [--json]",
+        ),
+        (
+            &["resource", "recover", "--help"][..],
+            "quarantined command-pool",
+        ),
+        (
+            &["lease", "--help"][..],
+            "haligward-lease lease <subcommand>",
+        ),
+        (
+            &["lease", "request", "--help"][..],
+            "haligward-lease lease request",
+        ),
+        (&["lease", "evict", "--help"][..], "128 UTF-8 bytes"),
+        (
+            &["service", "--help"][..],
+            "haligward-lease service <subcommand>",
+        ),
+        (&["service", "install", "-h"][..], "--auth-provider <mode>"),
+        (
+            &["service", "uninstall", "-h"][..],
+            "haligward-lease service uninstall",
+        ),
+        (&["serve", "--help"][..], "(seallink|stub|dual)"),
+        (
+            &["token", "--help"][..],
+            "haligward-lease token <subcommand>",
+        ),
+        (&["rbac", "grant", "-h"][..], "--requester-id <id>"),
+        (&["auth", "--help"][..], "haligward-lease auth <subcommand>"),
+        (&["sso", "--help"][..], "haligward-lease sso <subcommand>"),
+        (
+            &["sso", "invite", "list", "--help"][..],
+            "haligward-lease sso invite list",
+        ),
+        (&["sso", "invite", "revoke", "-h"][..], "--jti <jti>"),
+        (
+            &["launch-agent", "--help"][..],
+            "haligward-lease launch-agent",
+        ),
+        (&url_args[..], "haligward-lease pool list [--json]"),
+        (
+            &["--session-file", "cache.json", "service", "status", "-h"][..],
+            "haligward-lease service status [--json] [--launchd]",
+        ),
+        (&["sso", "invite", "-h"][..], "invite_token"),
+        (
+            &["--session-file", "cache.json", "auth", "status", "-h"][..],
+            "haligward-lease auth <subcommand>",
+        ),
+        (
+            &["--session-file", "cache.json", "sso", "status", "-h"][..],
+            "haligward-lease sso <subcommand>",
+        ),
+    ] {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run_at_url(&args(words), &mut out, &mut err, &url, "");
+        assert_eq!(code, 0, "expected exit 0 for {words:?}");
+        let stdout = String::from_utf8(out)?;
+        assert!(
+            stdout.contains(expected),
+            "expected {expected:?} in stdout for {words:?}, got:\n{stdout}"
+        );
+        assert!(err.is_empty(), "unexpected stderr for {words:?}");
+    }
+    assert!(
+        matches!(listener.accept(), Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock),
+        "help commands must not attempt network I/O"
+    );
+
+    // Invalid flags, invalid explicit URLs, and unknown help topics preserve structured JSON refusal.
+    let bad_session_dir = tempfile::tempdir()?;
+    let bad_session = bad_session_dir.path().join("bad-session.json");
+    std::fs::write(&bad_session, b"{corrupt")?;
+    let bad_session_str = bad_session.to_str().ok_or("utf8 path")?;
+    let bad_url_empty_cmd = ["--url", url.as_str(), "--session-file", bad_session_str];
+
+    for words in [
+        &["--bogus"][..],
+        &["--help", "--bogus"][..],
+        &["help", "nonexistent"][..],
+        &["help", "pool", "nonexistent"][..],
+        &["nonexistent", "--help"][..],
+        &["pool", "nonexistent", "--help"][..],
+        &["--url", "invalid", "pool", "list", "--help"][..],
+        &["--url", url.as_str()][..],
+        &bad_url_empty_cmd[..],
+    ] {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run_at_url(&args(words), &mut out, &mut err, &url, "");
+        assert_eq!(code, 2, "expected exit 2 for {words:?}");
+        let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+        assert_eq!(parsed["state"], "error", "{words:?}");
+        assert_eq!(parsed["code"], "invalid_request", "{words:?}");
+        assert!(err.is_empty(), "unexpected stderr for {words:?}");
+    }
+
+    // Mixed `--session-file` + subcommand-local `--url` with empty base URL must NOT be rejected
+    // by the outer transport URL validator; `auth status` runs with its own URL and reports unauthenticated.
+    let missing_cache = bad_session_dir.path().join("absent-session.json");
+    let missing_cache_str = missing_cache.to_str().ok_or("utf8 path")?;
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let code = run_at_url(
+        &args(&[
+            "--session-file",
+            missing_cache_str,
+            "auth",
+            "status",
+            "--url",
+            "https://lease.example",
+        ]),
+        &mut out,
+        &mut err,
+        "",
+        "",
+    );
+    assert_eq!(code, 6);
+    assert!(String::from_utf8(out)?.contains("not authenticated on https://lease.example"));
+    assert!(err.is_empty());
+    Ok(())
+}
+
+#[test]
+fn pool_list_and_resource_list_human_and_json_contract() -> TestResult {
+    struct StaticTransport(WireResponse);
+    impl TransportClient for StaticTransport {
+        fn exchange(&self, _: &WireRequest, _: &Cancellation) -> WireResponse {
+            self.0.clone()
+        }
+    }
+
+    // Request building: positive cases (with and without --json).
+    let r = request(&["pool", "list"], false)?;
+    assert_eq!(r.op, "pool.list");
+    assert!(r.data.is_empty());
+    let r = request(&["pool", "list", "--json"], false)?;
+    assert_eq!(r.op, "pool.list");
+    assert!(r.data.is_empty());
+    let r = request(&["resource", "list"], false)?;
+    assert_eq!(r.op, "resource.list");
+    assert!(r.data.is_empty());
+    let r = request(&["resource", "list", "--tag", "qa.pool"], false)?;
+    assert_eq!(r.op, "resource.list");
+    assert_eq!(r.data["tag"], "qa.pool");
+    let r = request(&["resource", "list", "--tag", "qa.pool", "--json"], false)?;
+    assert_eq!(r.op, "resource.list");
+    assert_eq!(r.data["tag"], "qa.pool");
+
+    // Request building: negative refusals.
+    for (words, expected_code) in [
+        (&["pool", "list", "--bogus"][..], "invalid_request"),
+        (&["pool", "list", "--json=true"][..], "invalid_request"),
+        (&["resource", "list", "--bogus"][..], "invalid_request"),
+        (&["resource", "list", "--tag", "../bad"][..], "invalid_tag"),
+        (&["resource", "list", "--tag", ""][..], "invalid_request"),
+        (
+            &["resource", "list", "--tag", "qa.a", "--tag", "qa.b"][..],
+            "invalid_request",
+        ),
+    ] {
+        let e = build_request(&args(words), false)
+            .err()
+            .ok_or("malformed list command accepted")?;
+        assert_eq!(e.code.as_deref(), Some(expected_code), "{words:?}");
+    }
+
+    // Empty human output.
+    let empty_pools = StaticTransport(WireResponse::ok(
+        "pool.list",
+        None,
+        "ok",
+        json!({"pools": []}).as_object().cloned().ok_or("obj")?,
+    ));
+    let mut out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["pool", "list"]),
+            &mut out,
+            "",
+            &Cancellation::new(),
+            &empty_pools,
+        ),
+        0
+    );
+    assert_eq!(String::from_utf8(out)?, "No pools configured.\n");
+
+    let empty_resources = StaticTransport(WireResponse::ok(
+        "resource.list",
+        None,
+        "ok",
+        json!({"resources": []}).as_object().cloned().ok_or("obj")?,
+    ));
+    let mut out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["resource", "list"]),
+            &mut out,
+            "",
+            &Cancellation::new(),
+            &empty_resources,
+        ),
+        0
+    );
+    assert_eq!(String::from_utf8(out)?, "No resources found.\n");
+
+    // Populated pool list (human table + JSON envelope).
+    let pools_payload = json!({
+        "pools": [
+            {
+                "tag": "qa.alpha",
+                "mode": "manual",
+                "max_active": 2,
+                "max_lease_ns": 1_200_000_000_000_i64,
+                "max_total_lease_ns": 4_800_000_000_000_i64,
+                "max_wait_ns": 14_400_000_000_000_i64,
+                "priority": 5,
+                "active_count": 1,
+                "available_count": 1,
+                "queued_count": 2
+            },
+            {
+                "tag": "qa.beta",
+                "mode": "command",
+                "max_active": null,
+                "max_lease_ns": 60_000_000_000_i64,
+                "max_total_lease_ns": 240_000_000_000_i64,
+                "max_wait_ns": 90_000_000_000_i64,
+                "priority": 0,
+                "active_count": 0,
+                "available_count": 1,
+                "queued_count": 0
+            }
+        ]
+    })
+    .as_object()
+    .cloned()
+    .ok_or("obj")?;
+    let pools_transport = StaticTransport(WireResponse::ok("pool.list", None, "ok", pools_payload));
+    let mut human = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["pool", "list"]),
+            &mut human,
+            "",
+            &Cancellation::new(),
+            &pools_transport,
+        ),
+        0
+    );
+    let human_str = String::from_utf8(human)?;
+    assert!(
+        human_str.contains("TAG")
+            && human_str.contains("MAX_ACTIVE")
+            && human_str.contains("QUEUED")
+    );
+    assert!(
+        human_str.contains("qa.alpha")
+            && human_str.contains("20m")
+            && human_str.contains("1h20m")
+            && human_str.contains("4h")
+    );
+    assert!(
+        human_str.contains("qa.beta")
+            && human_str.contains("unlimited")
+            && human_str.contains("1m30s")
+    );
+
+    let mut json_out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["pool", "list", "--json"]),
+            &mut json_out,
+            "",
+            &Cancellation::new(),
+            &pools_transport,
+        ),
+        0
+    );
+    let parsed: serde_json::Value = serde_json::from_slice(&json_out)?;
+    assert_eq!(parsed["op"], "pool.list");
+    assert_eq!(parsed["state"], "ok");
+    assert_eq!(parsed["data"]["pools"][0]["tag"], "qa.alpha");
+    let beta_obj = parsed["data"]["pools"][1].as_object().ok_or("beta obj")?;
+    assert_eq!(beta_obj.len(), 10);
+    assert!(beta_obj.contains_key("max_active") && beta_obj["max_active"].is_null());
+
+    // Independent ground-truth Unicode terminal display-width assertions (UAX #11).
+    assert_eq!(haligward_lease_cli::format::display_width("か\u{3099}"), 2);
+    assert_eq!(haligward_lease_cli::format::display_width("a\u{0301}"), 1);
+    assert_eq!(haligward_lease_cli::format::display_width("中"), 2);
+
+    // Populated resource list (wide/combining Unicode display width + JSON envelope).
+    let resources_payload = json!({
+        "resources": [
+            {
+                "id": "res-01",
+                "tag": "qa.alpha",
+                "mode": "manual",
+                "state": "leased",
+                "fencing_token": 7,
+                "active_lease": {
+                    "lease_id": "00000000000000000000000000000001",
+                    "holder_id": "か\u{3099}a\u{0301}",
+                    "hard_end_at": "2026-12-20T03:00:00.000000000Z"
+                }
+            },
+            {
+                "id": "res-02",
+                "tag": "qa.alpha",
+                "mode": "manual",
+                "state": "available",
+                "fencing_token": 3,
+                "active_lease": null
+            }
+        ]
+    })
+    .as_object()
+    .cloned()
+    .ok_or("obj")?;
+    let res_transport = StaticTransport(WireResponse::ok(
+        "resource.list",
+        None,
+        "ok",
+        resources_payload,
+    ));
+    let mut human = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["resource", "list", "--tag", "qa.alpha"]),
+            &mut human,
+            "",
+            &Cancellation::new(),
+            &res_transport,
+        ),
+        0
+    );
+    let human_str = String::from_utf8(human)?;
+    let lines: Vec<&str> = human_str.lines().collect();
+    assert_eq!(lines.len(), 3, "unexpected table rows:\n{human_str}");
+    assert!(human_str.contains("00000000000000000000000000000001"));
+    assert!(human_str.contains("res-02"));
+    // Holder `"か\u{3099}a\u{0301}"` has independently known terminal width 3 (2 + 1), while header
+    // `"HOLDER"` has width 6 -> exactly 3 padding spaces + 2 separator spaces = 5 spaces before HARD_END_AT.
+    assert!(
+        lines[1].contains("か\u{3099}a\u{0301}     2026-12-20T03:00:00.000000000Z"),
+        "misaligned wide+combining row:\n{}\n{}",
+        lines[0],
+        lines[1]
+    );
+    let sanitized = haligward_lease_cli::format::sanitize_cell("alice\u{001b}[31m\n\r\u{2028}bob");
+    assert!(!sanitized.contains('\x1b'));
+    assert!(!sanitized.contains('\n'));
+    assert!(!sanitized.contains('\r'));
+    assert!(!sanitized.contains('\u{2028}'));
+
+    let mut json_out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["resource", "list", "--tag", "qa.alpha", "--json"]),
+            &mut json_out,
+            "",
+            &Cancellation::new(),
+            &res_transport,
+        ),
+        0
+    );
+    let parsed: serde_json::Value = serde_json::from_slice(&json_out)?;
+    assert_eq!(parsed["op"], "resource.list");
+    let res1_obj = parsed["data"]["resources"][1]
+        .as_object()
+        .ok_or("res1 obj")?;
+    assert_eq!(res1_obj.len(), 6);
+    assert!(res1_obj.contains_key("active_lease") && res1_obj["active_lease"].is_null());
+
+    // Errors in human mode preserve structured JSON refusal and exact exit status.
+    let err_transport = StaticTransport(WireResponse::err(
+        "pool.list",
+        None,
+        "forbidden",
+        Map::new(),
+    ));
+    let mut out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["pool", "list"]),
+            &mut out,
+            "",
+            &Cancellation::new(),
+            &err_transport,
+        ),
+        6
+    );
+    let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+    assert_eq!(parsed["code"], "forbidden");
+
+    // Malformed responses and envelopes MUST fail closed with storage_unavailable / exit 69.
+    let malformed_cases: Vec<(&[&str], WireResponse)> = vec![
+        (
+            &["pool", "list"],
+            WireResponse::ok("pool.list", None, "ok", Map::new()),
+        ),
+        (
+            &["pool", "list"],
+            WireResponse::ok(
+                "pool.list",
+                None,
+                "ok",
+                json!({"pools": [{"tag":"p","mode":"manual","max_lease_ns":1,"max_total_lease_ns":1,"max_wait_ns":1,"priority":0,"active_count":0,"available_count":0,"queued_count":0}]})
+                    .as_object()
+                    .cloned()
+                    .ok_or("obj")?,
+            ),
+        ),
+        (
+            &["pool", "list", "--json"],
+            WireResponse::ok(
+                "pool.list",
+                None,
+                "ok",
+                json!({"pools": [{"tag":"p","mode":"manual","max_active":null,"max_lease_ns":1,"max_total_lease_ns":1,"max_wait_ns":1,"priority":0,"active_count":0,"available_count":0,"queued_count":0,"extra":1}]})
+                    .as_object()
+                    .cloned()
+                    .ok_or("obj")?,
+            ),
+        ),
+        (
+            &["resource", "list"],
+            WireResponse::ok(
+                "resource.list",
+                None,
+                "ok",
+                json!({"resources": [{"id":"r1","tag":"p","mode":"manual","state":"leased","fencing_token":1,"active_lease":null}]})
+                    .as_object()
+                    .cloned()
+                    .ok_or("obj")?,
+            ),
+        ),
+        (
+            &["pool", "list", "--json"],
+            WireResponse {
+                version: 1,
+                msg_type: "response".into(),
+                op: "pool.list".into(),
+                request_id: None,
+                state: "error".into(),
+                data: Map::new(),
+                code: None,
+            },
+        ),
+        (
+            &["pool", "list"],
+            WireResponse::ok(
+                "pool.list",
+                None,
+                "queued",
+                json!({"pools": []}).as_object().cloned().ok_or("obj")?,
+            ),
+        ),
+        // Manual resource in quarantined state violates SPEC-001 §3.1.
+        (
+            &["resource", "list"],
+            WireResponse::ok(
+                "resource.list",
+                None,
+                "ok",
+                json!({"resources": [{"id":"r1","tag":"p","mode":"manual","state":"quarantined","fencing_token":1,"active_lease":null}]})
+                    .as_object()
+                    .cloned()
+                    .ok_or("obj")?,
+            ),
+        ),
+        // Leased resource with empty lease_id and invalid hard_end_at violates SPEC-001 §4.1.
+        (
+            &["resource", "list", "--json"],
+            WireResponse::ok(
+                "resource.list",
+                None,
+                "ok",
+                json!({"resources": [{"id":"r1","tag":"p","mode":"manual","state":"leased","fencing_token":1,"active_lease":{"lease_id":"","holder_id":"alice","hard_end_at":"bad-ts"}}]})
+                    .as_object()
+                    .cloned()
+                    .ok_or("obj")?,
+            ),
+        ),
+        // Tag filter mismatch (`--tag pool-a` receiving `pool-b`) fails closed.
+        (
+            &["resource", "list", "--tag", "pool-a"],
+            WireResponse::ok(
+                "resource.list",
+                None,
+                "ok",
+                json!({"resources": [{"id":"r1","tag":"pool-b","mode":"manual","state":"available","fencing_token":0,"active_lease":null}]})
+                    .as_object()
+                    .cloned()
+                    .ok_or("obj")?,
+            ),
+        ),
+        // Unsolicited request_id on list response fails closed.
+        (
+            &["pool", "list", "--json"],
+            WireResponse::ok(
+                "pool.list",
+                Some("unsolicited".into()),
+                "ok",
+                json!({"pools": []}).as_object().cloned().ok_or("obj")?,
+            ),
+        ),
+        // Consecutive separators in resource ID (`a--b`, `a__b`, `a.-b`) violate SPEC-001 §4.1.
+        (
+            &["resource", "list"],
+            WireResponse::ok(
+                "resource.list",
+                None,
+                "ok",
+                json!({"resources": [{"id":"a--b","tag":"p","mode":"manual","state":"available","fencing_token":0,"active_lease":null}]})
+                    .as_object()
+                    .cloned()
+                    .ok_or("obj")?,
+            ),
+        ),
+        // Non-empty `data` on received list refusal violates SPEC-001 §4.5 (must NOT forward exit 6).
+        (
+            &["pool", "list", "--json"],
+            WireResponse::err(
+                "pool.list",
+                None,
+                "forbidden",
+                json!({"pools": []}).as_object().cloned().ok_or("obj")?,
+            ),
+        ),
+        // Malformed `frame_too_large` with non-empty `data` must fail closed without paginating.
+        (
+            &["pool", "list"],
+            WireResponse::err(
+                "pool.list",
+                None,
+                "frame_too_large",
+                json!({"extra": 1}).as_object().cloned().ok_or("obj")?,
+            ),
+        ),
+    ];
+    for (cmd, bad_resp) in malformed_cases {
+        let transport = StaticTransport(bad_resp);
+        let mut out = Vec::new();
+        assert_eq!(
+            run_rpc(&args(cmd), &mut out, "", &Cancellation::new(), &transport),
+            69,
+            "expected fail-closed exit 69 for {cmd:?}"
+        );
+        let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+        assert_eq!(parsed["code"], "storage_unavailable", "{cmd:?}");
+    }
+
+    // Grammar check: consecutive separators rejected for both <=128 and legacy >128 resource IDs.
+    for bad_id in ["a--b", "a__b", "a.-b", &format!("{}--b", "a".repeat(130))] {
+        assert!(
+            !haligward_lease_wire::valid_resource_id_or_legacy(bad_id),
+            "invalid resource ID accepted: {bad_id}"
+        );
+    }
+    assert!(haligward_lease_wire::valid_resource_id_or_legacy(
+        &"r".repeat(140)
+    ));
+
+    // Real decoder + live HTTP/Unix transport consistency on malformed raw JSON list envelopes,
+    // oversized/malformed/disconnect Unix frames, remote `client_interrupted` rejection,
+    // malformed `frame_too_large` no-pagination exchange count, and page-2 cancellation `attempt_state`.
+    let pool_req = request(&["pool", "list", "--json"], false)?;
+    for bad_raw in [
+        r#"{"version":1,"type":"response","op":"pool.list","state":"ok","code":null,"data":{"pools":[]}}"#,
+        r#"{"version":1,"type":"response","op":"pool.list","request_id":"req-1","state":"ok","data":{"pools":[]}}"#,
+        r#"{"version":1,"type":"response","op":"pool.list","state":"error","data":{}}"#,
+        r#"{"version":1,"type":"response","op":"pool.list","state":"error","code":"forbidden","data":{"pools":[]}}"#,
+        r#"{"version":1,"type":"response","op":"pool.list","state":"error","code":"client_interrupted","data":{}}"#,
+    ] {
+        assert!(
+            decode_response(bad_raw.as_bytes(), &pool_req, true).is_none(),
+            "http decode_response accepted malformed envelope: {bad_raw}"
+        );
+        assert!(
+            decode_response(bad_raw.as_bytes(), &pool_req, false).is_none(),
+            "unix decode_response accepted malformed envelope: {bad_raw}"
+        );
+        let payload = bad_raw.as_bytes().to_vec();
+        let fixture = common::HttpFixture::raw(move |req| {
+            if req.path == "/auth/me" {
+                (404, b"{}".to_vec())
+            } else {
+                (200, payload.clone())
+            }
+        })?;
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        assert_eq!(
+            run_at_url(
+                &args(&["pool", "list", "--json"]),
+                &mut out,
+                &mut err,
+                &fixture.url,
+                "test-bearer",
+            ),
+            69
+        );
+        let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+        assert_eq!(parsed["code"], "storage_unavailable");
+        fixture.finish()?;
+    }
+
+    // Oversized 65,537-byte HTTP response on list operation maps to `storage_unavailable` / exit 69.
+    let huge_body = vec![b' '; haligward_lease_wire::MAX_FRAME_BYTES + 1];
+    let huge_fixture = common::HttpFixture::raw(move |req| {
+        if req.path == "/auth/me" {
+            (404, b"{}".to_vec())
+        } else {
+            (200, huge_body.clone())
+        }
+    })?;
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    assert_eq!(
+        run_at_url(
+            &args(&["pool", "list", "--json"]),
+            &mut out,
+            &mut err,
+            &huge_fixture.url,
+            "test-bearer",
+        ),
+        69
+    );
+    let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+    assert_eq!(parsed["code"], "storage_unavailable");
+    huge_fixture.finish()?;
+
+    // Legacy Go/pre-DIR-201 daemon `op:"protocol", code:"unknown_operation"` over BOTH HTTP and Unix
+    // preserves exact `unknown_operation` refusal (exit 2) for transport parity (SPEC-001 HL-NET-003).
+    let legacy_unknown =
+        br#"{"version":1,"type":"response","op":"protocol","state":"error","data":{},"code":"unknown_operation"}"#;
+    let decoded_unix = decode_response(legacy_unknown, &pool_req, false)
+        .ok_or("unix decode_response rejected legacy unknown_operation")?;
+    assert_eq!(decoded_unix.code.as_deref(), Some("unknown_operation"));
+    let decoded_http = decode_response(legacy_unknown, &pool_req, true)
+        .ok_or("http decode_response rejected legacy unknown_operation")?;
+    assert_eq!(decoded_http.code.as_deref(), Some("unknown_operation"));
+    let mut out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["pool", "list"]),
+            &mut out,
+            "",
+            &Cancellation::new(),
+            &StaticTransport(decoded_unix),
+        ),
+        2
+    );
+    let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+    assert_eq!(parsed["code"], "unknown_operation");
+
+    // Transparent cursor pagination fallback when unpaginated list returns `frame_too_large`.
+    struct PagedResourceTransport {
+        stalled: bool,
+    }
+    impl TransportClient for PagedResourceTransport {
+        fn exchange(&self, req: &WireRequest, _: &Cancellation) -> WireResponse {
+            if !req.data.contains_key("limit") {
+                return WireResponse::err("resource.list", None, "frame_too_large", Map::new());
+            }
+            let after_id = req.data.get("after_id").and_then(|v| v.as_str());
+            let (items, has_more) = match after_id {
+                None => (
+                    json!([{"id":"r001","tag":"p","mode":"manual","state":"available","fencing_token":0,"active_lease":null}]),
+                    true,
+                ),
+                Some("r001") if self.stalled => (
+                    json!([{"id":"r001","tag":"p","mode":"manual","state":"available","fencing_token":0,"active_lease":null}]),
+                    true,
+                ),
+                Some("r001") => (
+                    json!([{"id":"r002","tag":"p","mode":"manual","state":"available","fencing_token":0,"active_lease":null}]),
+                    false,
+                ),
+                _ => (json!([]), false),
+            };
+            let data = json!({"resources": items, "has_more": has_more})
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            WireResponse::ok("resource.list", None, "ok", data)
+        }
+    }
+    let mut paged_out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["resource", "list", "--tag", "p", "--json"]),
+            &mut paged_out,
+            "",
+            &Cancellation::new(),
+            &PagedResourceTransport { stalled: false },
+        ),
+        0
+    );
+    let paged: serde_json::Value = serde_json::from_slice(&paged_out)?;
+    assert_eq!(paged["data"]["resources"].as_array().ok_or("arr")?.len(), 2);
+    assert_eq!(paged["data"]["resources"][0]["id"], "r001");
+    assert_eq!(paged["data"]["resources"][1]["id"], "r002");
+
+    let mut stalled_out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["resource", "list", "--tag", "p"]),
+            &mut stalled_out,
+            "",
+            &Cancellation::new(),
+            &PagedResourceTransport { stalled: true },
+        ),
+        69
+    );
+    let stalled_json: serde_json::Value = serde_json::from_slice(&stalled_out)?;
+    assert_eq!(stalled_json["code"], "storage_unavailable");
+
+    // Counting transport proves malformed `frame_too_large` makes strictly 1 exchange (no pagination)
+    // and page-2 local interruption normalizes `attempt_state` to `"unknown"` (never `"not_sent"`).
+    struct CountingTransport {
+        calls: std::sync::atomic::AtomicUsize,
+        mode: &'static str,
+    }
+    impl TransportClient for CountingTransport {
+        fn exchange(&self, req: &WireRequest, _: &Cancellation) -> WireResponse {
+            let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            match (self.mode, n) {
+                ("malformed_ftl", _) => WireResponse::err(
+                    &req.op,
+                    None,
+                    "frame_too_large",
+                    json!({"extra": 1}).as_object().cloned().unwrap_or_default(),
+                ),
+                ("interrupt_page2", 0) => {
+                    WireResponse::err(&req.op, None, "frame_too_large", Map::new())
+                }
+                _ => interrupted(req, false),
+            }
+        }
+    }
+    let bad_ftl = CountingTransport {
+        calls: std::sync::atomic::AtomicUsize::new(0),
+        mode: "malformed_ftl",
+    };
+    let mut bad_ftl_out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["pool", "list"]),
+            &mut bad_ftl_out,
+            "",
+            &Cancellation::new(),
+            &bad_ftl,
+        ),
+        69
+    );
+    assert_eq!(bad_ftl.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+    let p2_int = CountingTransport {
+        calls: std::sync::atomic::AtomicUsize::new(0),
+        mode: "interrupt_page2",
+    };
+    let mut p2_out = Vec::new();
+    assert_eq!(
+        run_rpc(
+            &args(&["pool", "list"]),
+            &mut p2_out,
+            "",
+            &Cancellation::new(),
+            &p2_int,
+        ),
+        130
+    );
+    let p2_json: serde_json::Value = serde_json::from_slice(&p2_out)?;
+    assert_eq!(p2_json["code"], "client_interrupted");
+    assert_eq!(p2_json["data"]["attempt_state"], "unknown");
+
+    // Actual Unix socket exchanges: zero-byte EOF disconnect -> `result_unknown`;
+    // malformed unterminated frame and oversized >64 KiB frame -> `storage_unavailable`.
+    use std::io::{BufRead, Write};
+    for (reply_bytes, expected_code) in [
+        (Vec::<u8>::new(), "result_unknown"),
+        (b"{not-terminated".to_vec(), "storage_unavailable"),
+        (
+            {
+                let mut v = vec![b' '; haligward_lease_wire::MAX_FRAME_BYTES + 1];
+                v.push(b'\n');
+                v
+            },
+            "storage_unavailable",
+        ),
+    ] {
+        let sock_dir = tempfile::Builder::new()
+            .prefix("hl-u-")
+            .tempdir_in("/tmp")?;
+        let sock_path = sock_dir.path().join("s.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&sock_path)?;
+        let handle = std::thread::spawn(move || -> Result<(), String> {
+            let (mut stream, _) = listener.accept().map_err(|e| e.to_string())?;
+            let mut reader =
+                std::io::BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
+            let mut req_line = String::new();
+            let _ = reader.read_line(&mut req_line);
+            if !reply_bytes.is_empty() {
+                let _ = stream.write_all(&reply_bytes);
+                let _ = stream.flush();
+            }
+            Ok(())
+        });
+        let mut unix_out = Vec::new();
+        assert_eq!(
+            run_at_socket(
+                &args(&["pool", "list", "--json"]),
+                &mut unix_out,
+                &sock_path,
+                "",
+                &Cancellation::new(),
+            ),
+            69
+        );
+        handle.join().map_err(|_| "unix thread panicked")??;
+        let unix_json: serde_json::Value = serde_json::from_slice(&unix_out)?;
+        assert_eq!(unix_json["code"], expected_code);
+    }
+    Ok(())
+}

@@ -200,6 +200,19 @@ impl LeaseStore for MemoryStore {
         lock(&self.state).last_policy = Some(input);
         self.record("pool.configure")
     }
+    fn list_pools(&self, _after_tag: Option<&str>, _limit: Option<i64>) -> StoreOutcome {
+        self.record("pool.list");
+        StoreOutcome::ok("ok", object(json!({"pools": []})))
+    }
+    fn list_resources(
+        &self,
+        _tag: Option<&str>,
+        _after: Option<(&str, &str)>,
+        _limit: Option<i64>,
+    ) -> StoreOutcome {
+        self.record("resource.list");
+        StoreOutcome::ok("ok", object(json!({"resources": []})))
+    }
     fn release(&self, _lease_id: &str) -> StoreOutcome {
         self.record("lease.release")
     }
@@ -315,6 +328,14 @@ impl LeaseStore for MemoryStore {
                 && !haligward_lease_wire::valid_tag_or_resource_id(&target.target_tag)
             {
                 target.found = false;
+            }
+        } else if op == "resource.list" {
+            if data.contains_key("tag") {
+                target.target_tag = raw_string(data, "tag").unwrap_or_default();
+                if !haligward_lease_wire::valid_tag_or_resource_id(&target.target_tag) {
+                    target.found = false;
+                    target.target_tag.clear();
+                }
             }
         } else if op.starts_with("resource.") {
             let id = raw_string(data, "resource_id").unwrap_or_default();
@@ -1067,10 +1088,7 @@ async fn scoped_rbac_identity_binding_and_hook_injection() -> TestResult {
             .ok_or_else(|| io::Error::other("missing acquire"))?;
         assert_eq!(input.requester_id.as_str(), "consumer");
         assert_eq!(
-            input
-                .notify_sanctuary_holder
-                .as_ref()
-                .map(|id| id.as_str()),
+            input.notify_sanctuary_holder.as_ref().map(|id| id.as_str()),
             Some("worker")
         );
         assert_eq!(
@@ -1215,7 +1233,10 @@ fn dispatch_all_nineteen_operations_and_policy_null() -> TestResult {
         .last_policy
         .as_ref()
         .ok_or_else(|| io::Error::other("missing policy"))?;
-    assert_eq!(policy.max_active, haligward_lease_core::MaxActivePatch::Clear);
+    assert_eq!(
+        policy.max_active,
+        haligward_lease_core::MaxActivePatch::Clear
+    );
     assert_eq!(policy.priority, Some(-1));
     assert_eq!(policy.default_callback_name, HookPatch::Clear);
     Ok(())
@@ -3761,5 +3782,280 @@ async fn h2_queued_leases_release_workers_and_survive_frame_deadlines() -> TestR
     .await??;
     drivers.shutdown().await;
     server.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn http_rest_rpc_unix_and_rbac_for_pool_and_resource_list() -> TestResult {
+    let dir = private_temp_dir()?;
+    let cfg = base_config(&dir)?;
+    let clock: Arc<dyn Clock> = Arc::new(TestClock);
+    let store = Arc::new(haligward_lease_server::Store::open(&cfg, clock)?);
+    assert_eq!(
+        store
+            .add_resource_with_class("pool-a", None, "a-01", "manual", "admin")
+            .state,
+        "added"
+    );
+    assert_eq!(
+        store
+            .add_resource_with_class("pool-b", None, "b-01", "manual", "admin")
+            .state,
+        "added"
+    );
+    assert_eq!(
+        store
+            .grant_rbac("watcher", "watcher", "tag:pool-a", "admin")
+            .state,
+        "granted"
+    );
+    let acq = store.acquire(AcquireInput::parse(
+        "req-dir201-a",
+        "admin",
+        "pool-a",
+        10_000_000_000,
+        "no_wait",
+        None,
+        None,
+        None,
+        None,
+        None,
+    )?);
+    assert_eq!(acq.state, "granted");
+    let expected_lease_id = acq.data["lease"]["id"]
+        .as_str()
+        .ok_or("missing lease id")?
+        .to_owned();
+
+    let mut server = Server::new(store.clone(), cfg);
+    server.start().await?;
+    let base = format!("http://{}", server.http_addr().ok_or("no HTTP")?);
+    let client = Client::new();
+
+    // 1. Unauthenticated requests MUST return HTTP 401 with WWW-Authenticate.
+    for path in ["/v1/pools", "/v1/resources"] {
+        let resp = client.get(format!("{base}{path}")).send().await?;
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{path}");
+        assert!(resp.headers().contains_key("www-authenticate"), "{path}");
+        let body: Value = resp.json().await?;
+        assert_eq!(body["code"], "unauthenticated");
+    }
+
+    // 2. Scoped watcher (`tag:pool-a` only): denied global pool list, global resource list,
+    //    other pool, and invalid tag (no validation oracle); allowed `tag=pool-a`.
+    for path in [
+        "/v1/pools",
+        "/v1/resources",
+        "/v1/resources?tag=pool-b",
+        "/v1/resources?tag=../bad",
+    ] {
+        let resp = client
+            .get(format!("{base}{path}"))
+            .bearer_auth("stub-watcher")
+            .send()
+            .await?;
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{path}");
+        let body: Value = resp.json().await?;
+        assert_eq!(body["code"], "forbidden");
+    }
+    let scoped = client
+        .get(format!("{base}/v1/resources?tag=pool-a"))
+        .bearer_auth("stub-watcher")
+        .send()
+        .await?;
+    assert_eq!(scoped.status(), StatusCode::OK);
+    let scoped_body: Value = scoped.json().await?;
+    assert_eq!(scoped_body["op"], "resource.list");
+    assert_eq!(
+        scoped_body["data"]["resources"]
+            .as_array()
+            .ok_or("arr")?
+            .len(),
+        1
+    );
+    assert_eq!(scoped_body["data"]["resources"][0]["id"], "a-01");
+    assert_eq!(
+        scoped_body["data"]["resources"][0]["active_lease"]["lease_id"],
+        expected_lease_id
+    );
+    assert_eq!(
+        scoped_body["data"]["resources"][0]["active_lease"]["holder_id"],
+        "admin"
+    );
+
+    // 3. Global admin: REST GET + POST /v1/rpc + negative query/tag refusals.
+    let pools = client
+        .get(format!("{base}/v1/pools"))
+        .bearer_auth("stub-admin")
+        .send()
+        .await?;
+    assert_eq!(pools.status(), StatusCode::OK);
+    let pools_body: Value = pools.json().await?;
+    assert_eq!(pools_body["op"], "pool.list");
+    let pool_tags: Vec<&str> = pools_body["data"]["pools"]
+        .as_array()
+        .ok_or("arr")?
+        .iter()
+        .filter_map(|p| p["tag"].as_str())
+        .collect();
+    assert_eq!(
+        pool_tags,
+        vec!["mac.go-test", "mac.swift-test", "pool-a", "pool-b"]
+    );
+    assert_eq!(pools_body["data"]["pools"][2]["tag"], "pool-a");
+    assert_eq!(pools_body["data"]["pools"][2]["active_count"], 1);
+    assert_eq!(pools_body["data"]["pools"][3]["tag"], "pool-b");
+    assert_eq!(pools_body["data"]["pools"][3]["available_count"], 1);
+
+    let all_res = client
+        .get(format!("{base}/v1/resources"))
+        .bearer_auth("stub-admin")
+        .send()
+        .await?;
+    assert_eq!(all_res.status(), StatusCode::OK);
+    let all_res_body: Value = all_res.json().await?;
+    assert_eq!(
+        all_res_body["data"]["resources"]
+            .as_array()
+            .ok_or("arr")?
+            .len(),
+        4
+    );
+
+    let rpc_pools = rpc(
+        &client,
+        &base,
+        "stub-admin",
+        &frame("pool.list", "", json!({})),
+    )
+    .await?;
+    assert_eq!(rpc_pools.status(), StatusCode::OK);
+    assert_eq!(rpc_pools.json::<Value>().await?, pools_body);
+
+    let rpc_res = rpc(
+        &client,
+        &base,
+        "stub-admin",
+        &frame("resource.list", "", json!({"tag": "pool-a"})),
+    )
+    .await?;
+    assert_eq!(rpc_res.status(), StatusCode::OK);
+    assert_eq!(rpc_res.json::<Value>().await?, scoped_body);
+
+    for (path, expected_code) in [
+        ("/v1/pools?extra=1", "invalid_request"),
+        ("/v1/pools?after_tag=pool-a", "invalid_request"),
+        ("/v1/pools?limit=0", "invalid_request"),
+        ("/v1/pools?limit=501", "invalid_request"),
+        ("/v1/resources?tag=../bad", "invalid_tag"),
+        ("/v1/resources?tag=pool-a&tag=pool-b", "invalid_request"),
+        ("/v1/resources?after_tag=pool-a&limit=10", "invalid_request"),
+        (
+            "/v1/resources?tag=pool-a&after_tag=pool-b&after_id=b-01&limit=10",
+            "invalid_request",
+        ),
+        ("/v1/resources?unknown=1", "invalid_request"),
+    ] {
+        let resp = client
+            .get(format!("{base}{path}"))
+            .bearer_auth("stub-admin")
+            .send()
+            .await?;
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{path}");
+        let body: Value = resp.json().await?;
+        assert_eq!(body["code"], expected_code, "{path}");
+    }
+
+    // Query-only GET endpoints reject non-empty request bodies (including malformed JSON).
+    for path in ["/v1/pools", "/v1/resources"] {
+        let resp = client
+            .request(Method::GET, format!("{base}{path}"))
+            .bearer_auth("stub-admin")
+            .body("{invalid")
+            .send()
+            .await?;
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{path}");
+        let body: Value = resp.json().await?;
+        assert_eq!(body["code"], "invalid_request", "{path}");
+    }
+
+    // REST cursor pagination returns exact bounded pages.
+    let page1 = client
+        .get(format!("{base}/v1/pools?limit=2"))
+        .bearer_auth("stub-admin")
+        .send()
+        .await?;
+    assert_eq!(page1.status(), StatusCode::OK);
+    let page1_body: Value = page1.json().await?;
+    assert_eq!(page1_body["data"]["has_more"], true);
+    assert_eq!(
+        page1_body["data"]["pools"].as_array().ok_or("arr")?.len(),
+        2
+    );
+    let last_tag = page1_body["data"]["pools"][1]["tag"]
+        .as_str()
+        .ok_or("tag")?;
+    let page2 = client
+        .get(format!("{base}/v1/pools?after_tag={last_tag}&limit=10"))
+        .bearer_auth("stub-admin")
+        .send()
+        .await?;
+    assert_eq!(page2.status(), StatusCode::OK);
+    let page2_body: Value = page2.json().await?;
+    assert_eq!(page2_body["data"]["has_more"], false);
+    assert_eq!(
+        page2_body["data"]["pools"].as_array().ok_or("arr")?.len(),
+        2
+    );
+
+    // 4. Local Unix socket (same-UID) handles BOTH pool.list and resource.list.
+    let stream = UnixStream::connect(server.socket_path()).await?;
+    let mut reader = BufReader::new(stream);
+    let req = format!("{}\n", frame("pool.list", "", json!({})));
+    reader.get_mut().write_all(req.as_bytes()).await?;
+    let reply = line(&mut reader).await?;
+    assert_eq!(reply["op"], "pool.list");
+    assert_eq!(reply["state"], "ok");
+    assert_eq!(reply["data"]["pools"].as_array().ok_or("arr")?.len(), 4);
+
+    let req2 = format!("{}\n", frame("resource.list", "", json!({"tag": "pool-a"})));
+    reader.get_mut().write_all(req2.as_bytes()).await?;
+    let reply2 = line(&mut reader).await?;
+    assert_eq!(reply2["op"], "resource.list");
+    assert_eq!(reply2["state"], "ok");
+    assert_eq!(
+        reply2["data"]["resources"].as_array().ok_or("arr")?.len(),
+        1
+    );
+    assert_eq!(reply2["data"]["resources"][0]["id"], "a-01");
+
+    server.close().await?;
+
+    // 5. SSO guest and disabled callers MUST be denied (`403` `forbidden`) on list operations.
+    let sso_dir = private_temp_dir()?;
+    let mut sso_cfg = base_config(&sso_dir)?;
+    sso_cfg.auth_provider = Some("seallink".to_owned());
+    sso_cfg.seallink_service_id = Some("haligward-lease.local".to_owned());
+    sso_cfg.seallink_runtime = Some(Arc::new(MockSso::default()));
+    let (_, mut sso_server, sso_base) = running(sso_cfg).await?;
+    for token in ["slsso_guest", "slsso_disabled"] {
+        for path in ["/v1/pools", "/v1/resources"] {
+            let resp = client
+                .get(format!("{sso_base}{path}"))
+                .bearer_auth(token)
+                .send()
+                .await?;
+            assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{token} {path}");
+            let body: Value = resp.json().await?;
+            assert_eq!(body["code"], "forbidden", "{token} {path}");
+        }
+        for op in ["pool.list", "resource.list"] {
+            let resp = rpc(&client, &sso_base, token, &frame(op, "", json!({}))).await?;
+            assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{token} {op}");
+            let body: Value = resp.json().await?;
+            assert_eq!(body["code"], "forbidden", "{token} {op}");
+        }
+    }
+    sso_server.close().await?;
     Ok(())
 }

@@ -482,6 +482,69 @@ fn rest_request(
                 "eviction.list".to_owned()
             }
         }
+        ["v1", "pools"] if method == Method::GET => {
+            if !bytes.is_empty() {
+                return Err("invalid_request");
+            }
+            let mut seen_after = false;
+            let mut seen_limit = false;
+            for (k, v) in url::form_urlencoded::parse(uri.query().unwrap_or("").as_bytes()) {
+                match k.as_ref() {
+                    "after_tag" if !seen_after => {
+                        seen_after = true;
+                        data.insert(
+                            "after_tag".to_owned(),
+                            raw_json(Value::String(v.into_owned()))?,
+                        );
+                    }
+                    "limit" if !seen_limit => {
+                        seen_limit = true;
+                        let n = v.parse::<i64>().map_err(|_| "invalid_request")?;
+                        data.insert("limit".to_owned(), raw_json(json!(n))?);
+                    }
+                    _ => return Err("invalid_request"),
+                }
+            }
+            "pool.list".to_owned()
+        }
+        ["v1", "resources"] if method == Method::GET => {
+            if !bytes.is_empty() {
+                return Err("invalid_request");
+            }
+            let mut seen_tag = false;
+            let mut seen_after_tag = false;
+            let mut seen_after_id = false;
+            let mut seen_limit = false;
+            for (k, v) in url::form_urlencoded::parse(uri.query().unwrap_or("").as_bytes()) {
+                match k.as_ref() {
+                    "tag" if !seen_tag => {
+                        seen_tag = true;
+                        data.insert("tag".to_owned(), raw_json(Value::String(v.into_owned()))?);
+                    }
+                    "after_tag" if !seen_after_tag => {
+                        seen_after_tag = true;
+                        data.insert(
+                            "after_tag".to_owned(),
+                            raw_json(Value::String(v.into_owned()))?,
+                        );
+                    }
+                    "after_id" if !seen_after_id => {
+                        seen_after_id = true;
+                        data.insert(
+                            "after_id".to_owned(),
+                            raw_json(Value::String(v.into_owned()))?,
+                        );
+                    }
+                    "limit" if !seen_limit => {
+                        seen_limit = true;
+                        let n = v.parse::<i64>().map_err(|_| "invalid_request")?;
+                        data.insert("limit".to_owned(), raw_json(json!(n))?);
+                    }
+                    _ => return Err("invalid_request"),
+                }
+            }
+            "resource.list".to_owned()
+        }
         ["v1", "resources"] if method == Method::POST => {
             read_body(false)?;
             "resource.add".to_owned()

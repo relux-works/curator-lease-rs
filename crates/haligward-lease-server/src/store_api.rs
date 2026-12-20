@@ -265,6 +265,13 @@ pub trait LeaseStore: Send + Sync + 'static {
         requester_id: &str,
     ) -> StoreOutcome;
     fn configure_pool(&self, input: PoolPolicyInput) -> StoreOutcome;
+    fn list_pools(&self, after_tag: Option<&str>, limit: Option<i64>) -> StoreOutcome;
+    fn list_resources(
+        &self,
+        tag: Option<&str>,
+        after: Option<(&str, &str)>,
+        limit: Option<i64>,
+    ) -> StoreOutcome;
     fn release(&self, lease_id: &str) -> StoreOutcome;
     fn renew(&self, lease_id: &str, duration_ns: i64, requester_id: Option<&str>) -> StoreOutcome;
     fn evict(&self, lease_id: &str, requester_id: &str, reason: &str) -> StoreOutcome;

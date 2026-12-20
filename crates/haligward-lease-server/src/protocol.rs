@@ -708,6 +708,62 @@ impl<S: LeaseStore> Protocol<S> {
                 require(&[], &[])?;
                 self.store.service_status()
             }
+            "pool.list" => {
+                require(&[], &["after_tag", "limit"])?;
+                let limit = optional_int(d, "limit")?;
+                if limit.is_some_and(|n| !(1..=500).contains(&n)) {
+                    return Err("invalid_request");
+                }
+                let after_tag = if d.contains_key("after_tag") {
+                    if limit.is_none() {
+                        return Err("invalid_request");
+                    }
+                    Some(Tag::try_from(str_field(d, "after_tag")?)?)
+                } else {
+                    None
+                };
+                self.store
+                    .list_pools(after_tag.as_ref().map(Tag::as_str), limit)
+            }
+            "resource.list" => {
+                require(&[], &["tag", "after_tag", "after_id", "limit"])?;
+                let tag = if d.contains_key("tag") {
+                    Some(Tag::try_from(str_field(d, "tag")?)?)
+                } else {
+                    None
+                };
+                let limit = optional_int(d, "limit")?;
+                if limit.is_some_and(|n| !(1..=500).contains(&n)) {
+                    return Err("invalid_request");
+                }
+                let after = match (d.contains_key("after_tag"), d.contains_key("after_id")) {
+                    (false, false) => None,
+                    (true, true) => {
+                        if limit.is_none() {
+                            return Err("invalid_request");
+                        }
+                        let after_tag = Tag::try_from(str_field(d, "after_tag")?)
+                            .map_err(|_| "invalid_request")?;
+                        let after_id = str_field(d, "after_id")?;
+                        if !haligward_lease_wire::valid_resource_id_or_legacy(&after_id) {
+                            return Err("invalid_request");
+                        }
+                        if tag
+                            .as_ref()
+                            .is_some_and(|t| t.as_str() != after_tag.as_str())
+                        {
+                            return Err("invalid_request");
+                        }
+                        Some((after_tag, after_id))
+                    }
+                    _ => return Err("invalid_request"),
+                };
+                self.store.list_resources(
+                    tag.as_ref().map(Tag::as_str),
+                    after.as_ref().map(|(t, i)| (t.as_str(), i.as_str())),
+                    limit,
+                )
+            }
             "queue.status" => {
                 if d.len() != 1 {
                     return Err("invalid_request");

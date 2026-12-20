@@ -206,7 +206,10 @@ fn bootstrap_schema_pragmas_and_wire_shapes() -> TestResult {
         "adapter_required",
     );
     f.add("qa.pool", "resource-1")?;
-    let result = success(f.store.acquire(input("first", "qa.pool", false)?), "granted")?;
+    let result = success(
+        f.store.acquire(input("first", "qa.pool", false)?),
+        "granted",
+    )?;
     let _: RequestRecord = serde_json::from_value(result["request"].clone())?;
     let _: LeaseRecord = serde_json::from_value(result["lease"].clone())?;
     let _: ResourceRecord = serde_json::from_value(result["resource"].clone())?;
@@ -264,7 +267,10 @@ fn wait_fifo_timeout_cancel_and_commit_notifications() -> TestResult {
     f.add("qa.pool", "resource-1")?;
     let mut events = f.store.subscribe_events();
     let mut changes = f.store.subscribe_changes();
-    let first = success(f.store.acquire(input("first", "qa.pool", false)?), "granted")?;
+    let first = success(
+        f.store.acquire(input("first", "qa.pool", false)?),
+        "granted",
+    )?;
     assert!(changes.has_changed()?);
     changes.borrow_and_update();
     let queued = success(
@@ -314,7 +320,10 @@ fn policy_caps_max_active_renewal_and_eviction() -> TestResult {
     p.max_total_lease_ns = Some(25 * SECOND);
     p.max_wait_ns = Some(60 * SECOND);
     success(f.store.configure_pool(p), "configured")?;
-    let first = success(f.store.acquire(input("first", "qa.pool", false)?), "granted")?;
+    let first = success(
+        f.store.acquire(input("first", "qa.pool", false)?),
+        "granted",
+    )?;
     let id = lease_id(&first)?;
     code(
         f.store.acquire(input("busy", "qa.pool", false)?),
@@ -507,7 +516,10 @@ fn invalid_stored_fencing_tokens_fail_closed() -> TestResult {
 fn expiry_boundary_read_only_status_and_boot_recovery() -> TestResult {
     let f = Fixture::new()?;
     f.add("qa.pool", "resource-1")?;
-    let granted = success(f.store.acquire(input("first", "qa.pool", false)?), "granted")?;
+    let granted = success(
+        f.store.acquire(input("first", "qa.pool", false)?),
+        "granted",
+    )?;
     let id = lease_id(&granted)?;
     f.clock.advance(10 * SECOND)?;
     success(f.store.status(None, Some(&id)), "active")?;
@@ -517,7 +529,10 @@ fn expiry_boundary_read_only_status_and_boot_recovery() -> TestResult {
         f.store.acquire(input("active", "qa.pool", false)?),
         "granted",
     )?;
-    success(f.store.acquire(input("waiting", "qa.pool", true)?), "queued")?;
+    success(
+        f.store.acquire(input("waiting", "qa.pool", true)?),
+        "queued",
+    )?;
     f.clock.reboot()?;
     code(f.store.queue_status(Some("qa.pool")), "storage_unavailable");
     let reopened = Store::open(&f.config, f.clock.clone())?;
@@ -1413,7 +1428,8 @@ fn policy_hook_defaults_validate_and_clear_before_writing() -> TestResult {
     let f = Fixture::new()?;
     f.add("qa.pool", "resource-1")?;
     let mut p = policy("qa.pool")?;
-    p.default_webhook_url = HookPatch::Set(parse_ok(WebhookUrl::try_from("https://example.com/hook"))?);
+    p.default_webhook_url =
+        HookPatch::Set(parse_ok(WebhookUrl::try_from("https://example.com/hook"))?);
     p.default_sanctuary_supervisor = HookPatch::Set(parse_ok(ShortId::try_from("supervisor-1"))?);
     p.default_callback_name = HookPatch::Set(parse_ok(HookName::try_from("callback-1"))?);
     success(f.store.configure_pool(p), "configured")?;
@@ -3109,8 +3125,7 @@ fn seam_coupled_fsm_matches_live_server_transitions() -> TestResult {
 
     let now1 = f.clock.sample()?.monotonic_ns;
     success(f.store.release(&lid1), "released")?;
-    m1 = coupled_step(m1, LeaseStepOp::Release, now1, he1_renewed)
-        .map_err(|e| format!("{e:?}"))?;
+    m1 = coupled_step(m1, LeaseStepOp::Release, now1, he1_renewed).map_err(|e| format!("{e:?}"))?;
     assert_eq!(db_coupled(&f, "res-c1", &lid1, "coupled-g1")?.0, m1);
     assert!(coupled_valid(m1));
     assert_eq!(m1.resource.state, ResourceState::Available);
@@ -3129,7 +3144,10 @@ fn seam_coupled_fsm_matches_live_server_transitions() -> TestResult {
             |r| r.get(0),
         )?)
     };
-    assert_eq!(db_ended_resource_state(&lid1)?.as_deref(), Some("available"));
+    assert_eq!(
+        db_ended_resource_state(&lid1)?.as_deref(),
+        Some("available")
+    );
 
     let g2 = success(
         f.store.acquire(input("coupled-g2", "qa.coupled", false)?),
@@ -3156,7 +3174,10 @@ fn seam_coupled_fsm_matches_live_server_transitions() -> TestResult {
     assert!(coupled_valid(m2));
     assert_eq!(m2.lease_state, LeaseState::Evicted);
     assert_eq!(m2.request_state, RequestState::Evicted);
-    assert_eq!(db_ended_resource_state(&lid2)?.as_deref(), Some("available"));
+    assert_eq!(
+        db_ended_resource_state(&lid2)?.as_deref(),
+        Some("available")
+    );
 
     let g3 = success(
         f.store.acquire(input("coupled-g3", "qa.coupled", false)?),
@@ -3192,14 +3213,22 @@ fn seam_coupled_fsm_matches_live_server_transitions() -> TestResult {
         }
     );
     f.store.run_scheduler_pass()?;
-    let m3 = coupled_step(m3_observed_reboot, LeaseStepOp::ExpireCheck, now3_reboot, he3)
-        .map_err(|e| format!("{e:?}"))?;
+    let m3 = coupled_step(
+        m3_observed_reboot,
+        LeaseStepOp::ExpireCheck,
+        now3_reboot,
+        he3,
+    )
+    .map_err(|e| format!("{e:?}"))?;
     assert_eq!(db_coupled(&f, "res-c1", &lid3, "coupled-g3")?.0, m3);
     assert!(coupled_valid(m3));
     assert_eq!(m3.resource.state, ResourceState::Available);
     assert_eq!(m3.lease_state, LeaseState::Expired);
     assert_eq!(m3.request_state, RequestState::Expired);
-    assert_eq!(db_ended_resource_state(&lid3)?.as_deref(), Some("available"));
+    assert_eq!(
+        db_ended_resource_state(&lid3)?.as_deref(),
+        Some("available")
+    );
 
     // Phase 5: Subsequent grant after reboot increments fencing token to 4 while preserving
     //          all prior terminal generations (1=Released, 2=Evicted, 3=Expired) immutably,
@@ -3256,16 +3285,28 @@ fn seam_coupled_fsm_matches_live_server_transitions() -> TestResult {
             request_state: RequestState::Expired,
         }
     );
-    assert_eq!(db_ended_resource_state(&lid1)?.as_deref(), Some("available"));
-    assert_eq!(db_ended_resource_state(&lid2)?.as_deref(), Some("available"));
-    assert_eq!(db_ended_resource_state(&lid3)?.as_deref(), Some("available"));
+    assert_eq!(
+        db_ended_resource_state(&lid1)?.as_deref(),
+        Some("available")
+    );
+    assert_eq!(
+        db_ended_resource_state(&lid2)?.as_deref(),
+        Some("available")
+    );
+    assert_eq!(
+        db_ended_resource_state(&lid3)?.as_deref(),
+        Some("available")
+    );
 
     let now4 = f.clock.sample()?.monotonic_ns;
     success(f.store.release(&lid4), "released")?;
     m4 = coupled_step(m4, LeaseStepOp::Release, now4, he4).map_err(|e| format!("{e:?}"))?;
     assert_eq!(db_coupled(&f, "res-c1", &lid4, "coupled-g4")?.0, m4);
     assert!(coupled_valid(m4));
-    assert_eq!(db_ended_resource_state(&lid4)?.as_deref(), Some("available"));
+    assert_eq!(
+        db_ended_resource_state(&lid4)?.as_deref(),
+        Some("available")
+    );
     Ok(())
 }
 
@@ -3363,7 +3404,10 @@ fn acquire_and_add_resource_enforce_128_byte_tag_and_resource_id_bounds() -> Tes
             .add_resource_with_class(&tag128, None, &res129, "manual", "operator"),
         "invalid_resource_id",
     );
-    success(f.store.acquire(input("req-128", &tag128, false)?), "granted")?;
+    success(
+        f.store.acquire(input("req-128", &tag128, false)?),
+        "granted",
+    )?;
     assert_eq!(
         AcquireInput::parse(
             "req-129",
@@ -3520,5 +3564,665 @@ fn missing_target_rbac_enforces_tier_isolation() -> TestResult {
         true,
         missing(LeaseAction::LeaseRelease)
     ));
+    Ok(())
+}
+
+#[test]
+fn pool_list_and_resource_list_schema_v4_compat_and_live_counts() -> TestResult {
+    let f = Fixture::new()?;
+    // Fresh DB contains the 2 built-in default command pools (`mac.go-test`, `mac.swift-test`).
+    let seeded_pools = success(f.store.list_pools(None, None), "ok")?;
+    let seeded_pool_tags: Vec<&str> = seeded_pools["pools"]
+        .as_array()
+        .ok_or("pools array")?
+        .iter()
+        .filter_map(|p| p["tag"].as_str())
+        .collect();
+    assert_eq!(seeded_pool_tags, vec!["mac.go-test", "mac.swift-test"]);
+    let seeded_resources = success(f.store.list_resources(None, None, None), "ok")?;
+    assert_eq!(
+        seeded_resources["resources"].as_array().ok_or("arr")?.len(),
+        2
+    );
+
+    // Populate manual, classified, and command pools.
+    f.add("qa.alpha", "alpha-01")?;
+    f.add("qa.alpha", "alpha-02")?;
+    success(
+        f.store.add_resource_with_class(
+            "mac.go-test-manual",
+            Some("go-test"),
+            "go-01",
+            "manual",
+            "operator",
+        ),
+        "added",
+    )?;
+    success(
+        f.store
+            .add_resource_with_class("qa.cmd", None, "cmd-01", "command", "operator"),
+        "added",
+    )?;
+
+    // Configure dynamic policy on qa.alpha (max_active = 1 so a 2nd waiter queues while alpha-02 stays available).
+    success(
+        f.store.configure_pool(PoolPolicyInput::parse(
+            "qa.alpha",
+            "operator",
+            Some(60 * SECOND),
+            Some(240 * SECOND),
+            Some(600 * SECOND),
+            Some(5),
+            false,
+            Some(1),
+            None,
+            None,
+            None,
+        )?),
+        "configured",
+    )?;
+
+    let mut hold_in = input("req-hold", "qa.alpha", false)?;
+    hold_in.requester_id = RequesterId::try_from("alice".to_owned())?;
+    let hold = success(f.store.acquire(hold_in), "granted")?;
+    let hold_lease_id = lease_id(&hold)?;
+    let hold_hard_end = hold["lease"]["hard_end_at"]
+        .as_str()
+        .ok_or("missing hard_end_at")?
+        .to_owned();
+
+    let mut wait_in = input("req-wait", "qa.alpha", true)?;
+    wait_in.requester_id = RequesterId::try_from("bob".to_owned())?;
+    success(f.store.acquire(wait_in), "queued")?;
+
+    // pool.list returns deterministic tag order, exact 10-key objects, effective policies, and live counts.
+    let pools_data = success(f.store.list_pools(None, None), "ok")?;
+    let pools = pools_data["pools"].as_array().ok_or("pools array")?;
+    let tags: Vec<&str> = pools.iter().filter_map(|p| p["tag"].as_str()).collect();
+    assert_eq!(
+        tags,
+        vec![
+            "mac.go-test",
+            "mac.go-test-manual",
+            "mac.swift-test",
+            "qa.alpha",
+            "qa.cmd"
+        ]
+    );
+    for pool in pools {
+        let obj = pool.as_object().ok_or("pool object")?;
+        assert_eq!(obj.len(), 10);
+        assert!(obj.contains_key("max_active"));
+    }
+    assert_eq!(pools[1]["tag"], "mac.go-test-manual");
+    assert_eq!(pools[1]["mode"], "manual");
+    assert_eq!(pools[1]["max_active"], 1);
+    assert_eq!(pools[1]["active_count"], 0);
+    assert_eq!(pools[1]["available_count"], 1);
+    assert_eq!(pools[1]["queued_count"], 0);
+
+    assert_eq!(pools[3]["tag"], "qa.alpha");
+    assert_eq!(pools[3]["mode"], "manual");
+    assert_eq!(pools[3]["max_active"], 1);
+    assert_eq!(pools[3]["max_lease_ns"], 60 * SECOND);
+    assert_eq!(pools[3]["max_total_lease_ns"], 240 * SECOND);
+    assert_eq!(pools[3]["max_wait_ns"], 600 * SECOND);
+    assert_eq!(pools[3]["priority"], 5);
+    assert_eq!(pools[3]["active_count"], 1);
+    assert_eq!(pools[3]["available_count"], 1);
+    assert_eq!(pools[3]["queued_count"], 1);
+
+    assert_eq!(pools[4]["tag"], "qa.cmd");
+    assert_eq!(pools[4]["mode"], "command");
+    assert!(pools[4]["max_active"].is_null());
+    assert_eq!(pools[4]["priority"], 0);
+    assert_eq!(pools[4]["active_count"], 0);
+    assert_eq!(pools[4]["available_count"], 1);
+    assert_eq!(pools[4]["queued_count"], 0);
+
+    // resource.list returns exact 6-key objects with active_lease summary or explicit null.
+    let all_res = success(f.store.list_resources(None, None, None), "ok")?;
+    let items = all_res["resources"].as_array().ok_or("resources array")?;
+    assert_eq!(items.len(), 6);
+    for item in items {
+        let obj = item.as_object().ok_or("resource object")?;
+        assert_eq!(obj.len(), 6);
+        assert!(obj.contains_key("active_lease"));
+    }
+    assert_eq!(items[0]["id"], "go-test-01");
+    assert_eq!(items[1]["id"], "go-01");
+    assert!(items[1]["active_lease"].is_null());
+    assert_eq!(items[2]["id"], "swift-test-01");
+    assert_eq!(items[3]["id"], "alpha-01");
+    assert_eq!(items[3]["state"], "leased");
+    assert_eq!(items[3]["fencing_token"], 1);
+    let lease_obj = items[3]["active_lease"]
+        .as_object()
+        .ok_or("active_lease object")?;
+    assert_eq!(lease_obj.len(), 3);
+    assert_eq!(lease_obj["lease_id"], hold_lease_id);
+    assert_eq!(lease_obj["holder_id"], "alice");
+    assert_eq!(lease_obj["hard_end_at"], hold_hard_end);
+    assert_eq!(items[4]["id"], "alpha-02");
+    assert_eq!(items[4]["state"], "available");
+    assert!(items[4]["active_lease"].is_null());
+    assert_eq!(items[5]["id"], "cmd-01");
+    assert_eq!(items[5]["mode"], "command");
+    assert!(items[5]["active_lease"].is_null());
+
+    // Tag filter + unknown tag + invalid tag refusal.
+    let filtered = success(f.store.list_resources(Some("qa.alpha"), None, None), "ok")?;
+    assert_eq!(filtered["resources"].as_array().ok_or("arr")?.len(), 2);
+    let missing = success(
+        f.store.list_resources(Some("qa.nonexistent"), None, None),
+        "ok",
+    )?;
+    assert_eq!(missing["resources"], json!([]));
+    let bad = f.store.list_resources(Some("../bad"), None, None);
+    assert_eq!(bad.state, "error");
+    assert_eq!(bad.code, "invalid_tag");
+
+    // Release alice -> bob promotes; release bob -> all available with active_lease: null.
+    success(f.store.release(&hold_lease_id), "released")?;
+    let after_promote = success(f.store.list_resources(Some("qa.alpha"), None, None), "ok")?;
+    let promoted_items = after_promote["resources"].as_array().ok_or("arr")?;
+    let bob_item = promoted_items
+        .iter()
+        .find(|item| item["state"] == "leased")
+        .ok_or("expected promoted leased resource")?;
+    assert_eq!(bob_item["active_lease"]["holder_id"], "bob");
+    let bob_lease_id = bob_item["active_lease"]["lease_id"]
+        .as_str()
+        .ok_or("bob lease id")?
+        .to_owned();
+    success(f.store.release(&bob_lease_id), "released")?;
+
+    let final_pools = success(f.store.list_pools(None, None), "ok")?;
+    let alpha_pool = final_pools["pools"]
+        .as_array()
+        .ok_or("pools")?
+        .iter()
+        .find(|p| p["tag"] == "qa.alpha")
+        .ok_or("alpha pool")?;
+    assert_eq!(alpha_pool["active_count"], 0);
+    assert_eq!(alpha_pool["available_count"], 2);
+    assert_eq!(alpha_pool["queued_count"], 0);
+    let final_alpha_res = success(f.store.list_resources(Some("qa.alpha"), None, None), "ok")?;
+    for item in final_alpha_res["resources"].as_array().ok_or("arr")? {
+        assert_eq!(item["state"], "available");
+        assert!(item["active_lease"].is_null());
+    }
+
+    // Reopen SQLite DB directly and verify strict schema v4 compatibility.
+    let version = haligward_lease_server::schema::verify(&f.db()?, Uid::effective().as_raw())?;
+    assert_eq!(version, 4);
+
+    // Empty pools/resources tables return empty arrays cleanly.
+    let empty_f = Fixture::new()?;
+    empty_f
+        .db()?
+        .execute_batch("DELETE FROM resources; DELETE FROM pools;")?;
+    assert_eq!(
+        success(empty_f.store.list_pools(None, None), "ok")?["pools"],
+        json!([])
+    );
+    assert_eq!(
+        success(empty_f.store.list_resources(None, None, None), "ok")?["resources"],
+        json!([])
+    );
+    Ok(())
+}
+
+#[test]
+fn list_consistency_stale_deadlines_legacy_holder_and_bounded_pagination() -> TestResult {
+    // 1. Stale queued waiter at monotonic deadline boundary is excluded from pool.list (matches queue.status).
+    let f = Fixture::new()?;
+    f.add("qa.stale", "s-01")?;
+    success(
+        f.store.acquire(input("stale-hold", "qa.stale", false)?),
+        "granted",
+    )?;
+    let mut w = input("stale-wait", "qa.stale", true)?;
+    w.wait_spec = WaitSpec::Wait(PositiveI64::parse(5 * SECOND).map_err(|_| "positive")?);
+    success(f.store.acquire(w), "queued")?;
+    f.clock.advance(5 * SECOND)?;
+    let q_status = success(f.store.queue_status(Some("qa.stale")), "ok")?;
+    assert_eq!(q_status["queued_count"], 0);
+    let pools = success(f.store.list_pools(None, None), "ok")?;
+    let stale_pool = pools["pools"]
+        .as_array()
+        .ok_or("pools")?
+        .iter()
+        .find(|p| p["tag"] == "qa.stale")
+        .ok_or("qa.stale")?;
+    assert_eq!(stale_pool["queued_count"], 0);
+
+    // 2. Legacy unattributed lease (`holder_id IS NULL` + `requester_id IS NULL` + both legacy_unattributed=1)
+    //    renders cleanly with explicit null `holder_id`.
+    let leg = Fixture::new()?;
+    leg.add("qa.leg", "leg-01")?;
+    let g = success(
+        leg.store.acquire(input("leg-req", "qa.leg", false)?),
+        "granted",
+    )?;
+    let lid = lease_id(&g)?;
+    leg.db()?.execute(
+        "UPDATE requests SET legacy_unattributed=1, requester_id=NULL WHERE request_id='leg-req'",
+        [],
+    )?;
+    leg.db()?.execute(
+        "UPDATE leases SET legacy_unattributed=1, holder_id=NULL WHERE id=?",
+        [&lid],
+    )?;
+    let leg_res = success(leg.store.list_resources(Some("qa.leg"), None, None), "ok")?;
+    let leg_lease = leg_res["resources"][0]["active_lease"]
+        .as_object()
+        .ok_or("active_lease")?;
+    assert!(leg_lease.contains_key("holder_id") && leg_lease["holder_id"].is_null());
+
+    // 2b. Mismatched holder/requester attribution, non-null outcome_code on live leased/queued rows,
+    //     malformed hard_end_at, and >4096-byte resource IDs MUST all fail closed with storage_unavailable.
+    let mismatch = Fixture::new()?;
+    mismatch.add("qa.mm", "mm-01")?;
+    success(
+        mismatch.store.acquire(input("mm-req", "qa.mm", false)?),
+        "granted",
+    )?;
+    mismatch.db()?.execute(
+        "UPDATE leases SET holder_id='other-holder' WHERE request_id='mm-req'",
+        [],
+    )?;
+    assert_eq!(
+        mismatch.store.list_pools(None, None).code,
+        "storage_unavailable"
+    );
+    assert_eq!(
+        mismatch
+            .store
+            .list_resources(Some("qa.mm"), None, None)
+            .code,
+        "storage_unavailable"
+    );
+
+    let bad_outcome = Fixture::new()?;
+    bad_outcome.add("qa.bo", "bo-01")?;
+    success(
+        bad_outcome.store.acquire(input("bo-hold", "qa.bo", false)?),
+        "granted",
+    )?;
+    bad_outcome.db()?.execute(
+        "UPDATE requests SET outcome_code='lease_released' WHERE request_id='bo-hold'",
+        [],
+    )?;
+    assert_eq!(
+        bad_outcome.store.list_pools(None, None).code,
+        "storage_unavailable"
+    );
+    assert_eq!(
+        bad_outcome
+            .store
+            .list_resources(Some("qa.bo"), None, None)
+            .code,
+        "storage_unavailable"
+    );
+
+    let bad_q_outcome = Fixture::new()?;
+    bad_q_outcome.add("qa.bqo", "bqo-01")?;
+    success(
+        bad_q_outcome
+            .store
+            .acquire(input("bqo-hold", "qa.bqo", false)?),
+        "granted",
+    )?;
+    success(
+        bad_q_outcome
+            .store
+            .acquire(input("bqo-wait", "qa.bqo", true)?),
+        "queued",
+    )?;
+    bad_q_outcome.db()?.execute(
+        "UPDATE requests SET outcome_code='request_cancelled' WHERE request_id='bqo-wait'",
+        [],
+    )?;
+    assert_eq!(
+        bad_q_outcome.store.list_pools(None, None).code,
+        "storage_unavailable"
+    );
+
+    let bad_ts = Fixture::new()?;
+    bad_ts.add("qa.bts", "bts-01")?;
+    success(
+        bad_ts.store.acquire(input("bts-req", "qa.bts", false)?),
+        "granted",
+    )?;
+    bad_ts.db()?.execute(
+        "UPDATE leases SET hard_end_at='not-a-timestamp' WHERE request_id='bts-req'",
+        [],
+    )?;
+    assert_eq!(
+        bad_ts.store.list_resources(Some("qa.bts"), None, None).code,
+        "storage_unavailable"
+    );
+
+    let huge_id = Fixture::new()?;
+    huge_id.add("qa.huge", "ok-01")?;
+    let id_4097 = "r".repeat(4097);
+    huge_id.db()?.execute(
+        "INSERT INTO resources(id,tag,state,fencing_token,created_at,updated_at) VALUES(?,'qa.huge','available',0,'2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:00.000000000Z')",
+        [&id_4097],
+    )?;
+    assert_eq!(
+        huge_id
+            .store
+            .list_resources(Some("qa.huge"), None, None)
+            .code,
+        "storage_unavailable"
+    );
+
+    // Persisted invalid pool tag (`a--b`) MUST fail closed in `list_pools` before emission.
+    let bad_pool_tag = Fixture::new()?;
+    bad_pool_tag.db()?.execute(
+        "INSERT INTO pools(tag,class,mode,next_queue_sequence,created_at) VALUES('a--b',NULL,'manual',1,'2026-01-01T00:00:00.000000000Z')",
+        [],
+    )?;
+    assert_eq!(
+        bad_pool_tag.store.list_pools(None, None).code,
+        "storage_unavailable"
+    );
+
+    // 3. Corrupt/inconsistent fencing tokens and state mismatches MUST fail closed in BOTH list ops.
+    let bad_tok = Fixture::new()?;
+    bad_tok.add("qa.corrupt", "c-01")?;
+    success(
+        bad_tok.store.acquire(input("c-req", "qa.corrupt", false)?),
+        "granted",
+    )?;
+    bad_tok
+        .db()?
+        .execute("UPDATE resources SET fencing_token=2 WHERE id='c-01'", [])?;
+    assert_eq!(
+        bad_tok.store.list_pools(None, None).code,
+        "storage_unavailable"
+    );
+    assert_eq!(
+        bad_tok
+            .store
+            .list_resources(Some("qa.corrupt"), None, None)
+            .code,
+        "storage_unavailable"
+    );
+
+    let bad_state = Fixture::new()?;
+    bad_state.add("qa.corrupt2", "c-02")?;
+    success(
+        bad_state
+            .store
+            .acquire(input("c2-req", "qa.corrupt2", false)?),
+        "granted",
+    )?;
+    bad_state
+        .db()?
+        .execute("UPDATE resources SET state='available' WHERE id='c-02'", [])?;
+    assert_eq!(
+        bad_state.store.list_pools(None, None).code,
+        "storage_unavailable"
+    );
+    assert_eq!(
+        bad_state
+            .store
+            .list_resources(Some("qa.corrupt2"), None, None)
+            .code,
+        "storage_unavailable"
+    );
+
+    // 4. Large inventory (> MAX_FRAME_BYTES, 700 resources): unpaginated returns deterministic
+    //    `frame_too_large`; cursor pagination yields every resource strictly within MAX_FRAME_BYTES.
+    let big = Fixture::new()?;
+    {
+        let db = big.db()?;
+        let at = "2026-12-20T00:00:00.000000000Z";
+        db.execute(
+            "INSERT INTO pools(tag,class,mode,next_queue_sequence,created_at) VALUES('p',NULL,'manual',1,?)",
+            [at],
+        )?;
+        let mut stmt = db.prepare(
+            "INSERT INTO resources(id,tag,state,fencing_token,created_at,updated_at) VALUES(?,'p','available',0,?,?)",
+        )?;
+        for i in 1..=700 {
+            let id = format!("r{i:03}");
+            stmt.execute(params![id, at, at])?;
+        }
+    }
+    let unpaged = big.store.list_resources(Some("p"), None, None);
+    assert_eq!(unpaged.state, "error");
+    assert_eq!(unpaged.code, "frame_too_large");
+
+    let mut collected = Vec::new();
+    let mut cursor: Option<(String, String)> = None;
+    loop {
+        let outcome = big.store.list_resources(
+            Some("p"),
+            cursor.as_ref().map(|(t, i)| (t.as_str(), i.as_str())),
+            Some(500),
+        );
+        assert_eq!(outcome.state, "ok", "code={}", outcome.code);
+        let wire = haligward_lease_wire::WireResponse::ok(
+            "resource.list",
+            None,
+            "ok",
+            outcome.data.clone(),
+        );
+        assert!(
+            serde_json::to_vec(&wire)?.len() <= haligward_lease_wire::MAX_FRAME_BYTES,
+            "paged frame exceeded MAX_FRAME_BYTES"
+        );
+        let items = outcome.data["resources"]
+            .as_array()
+            .ok_or("resources array")?;
+        assert!(!items.is_empty());
+        for item in items {
+            let tag = item["tag"].as_str().ok_or("tag")?.to_owned();
+            let id = item["id"].as_str().ok_or("id")?.to_owned();
+            collected.push(id.clone());
+            cursor = Some((tag, id));
+        }
+        if !outcome.data["has_more"].as_bool().ok_or("has_more")? {
+            break;
+        }
+    }
+    assert_eq!(collected.len(), 700);
+    assert_eq!(collected.first().map(String::as_str), Some("r001"));
+    assert_eq!(collected.last().map(String::as_str), Some("r700"));
+
+    // 5. Dynamic policy reduction (`max_wait` lowered from 60s to 30s while a 60s waiter is queued)
+    //    must NOT break global `pool.list`; waiter stays counted until its original 60s deadline.
+    let dyn_f = Fixture::new()?;
+    dyn_f.add("qa.dyn", "d-01")?;
+    success(
+        dyn_f.store.acquire(input("dyn-hold", "qa.dyn", false)?),
+        "granted",
+    )?;
+    let mut dyn_w = input("dyn-wait", "qa.dyn", true)?;
+    dyn_w.wait_spec = WaitSpec::Wait(PositiveI64::parse(60 * SECOND).map_err(|_| "positive")?);
+    success(dyn_f.store.acquire(dyn_w), "queued")?;
+    success(
+        dyn_f.store.configure_pool(PoolPolicyInput::parse(
+            "qa.dyn",
+            "operator",
+            None,
+            None,
+            Some(30 * SECOND),
+            None,
+            false,
+            None,
+            None,
+            None,
+            None,
+        )?),
+        "configured",
+    )?;
+    let dyn_pools = success(dyn_f.store.list_pools(None, None), "ok")?;
+    let dyn_pool = dyn_pools["pools"]
+        .as_array()
+        .ok_or("pools")?
+        .iter()
+        .find(|p| p["tag"] == "qa.dyn")
+        .ok_or("qa.dyn")?;
+    assert_eq!(dyn_pool["queued_count"], 1);
+    dyn_f.clock.advance(60 * SECOND)?;
+    let dyn_pools_after = success(dyn_f.store.list_pools(None, None), "ok")?;
+    let dyn_pool_after = dyn_pools_after["pools"]
+        .as_array()
+        .ok_or("pools")?
+        .iter()
+        .find(|p| p["tag"] == "qa.dyn")
+        .ok_or("qa.dyn")?;
+    assert_eq!(dyn_pool_after["queued_count"], 0);
+
+    // 6. Active lease whose associated request row has a terminal state violates SPEC-001 §3.2
+    //    and MUST fail closed in BOTH `list_pools` and `list_resources`.
+    let bad_req = Fixture::new()?;
+    bad_req.add("qa.badreq", "br-01")?;
+    success(
+        bad_req.store.acquire(input("br-req", "qa.badreq", false)?),
+        "granted",
+    )?;
+    bad_req.db()?.execute(
+        "UPDATE requests SET state='released' WHERE request_id='br-req'",
+        [],
+    )?;
+    assert_eq!(
+        bad_req.store.list_pools(None, None).code,
+        "storage_unavailable"
+    );
+    assert_eq!(
+        bad_req
+            .store
+            .list_resources(Some("qa.badreq"), None, None)
+            .code,
+        "storage_unavailable"
+    );
+
+    // 7. Binary-search byte-budget page packing: 250 long-ID leased resources (~300 B each, ~75 KiB)
+    //    requested with `limit = 250` MUST truncate strictly below 250 per page, keep every frame
+    //    <= MAX_FRAME_BYTES, and cover all 250 in exact binary order.
+    let bin_f = Fixture::new()?;
+    {
+        let db = bin_f.db()?;
+        let at = "2026-12-20T00:00:00.000000000Z";
+        let end = "2026-12-20T00:10:00.000000000Z";
+        db.execute(
+            "INSERT INTO pools(tag,class,mode,next_queue_sequence,created_at) VALUES('pack',NULL,'manual',1,?)",
+            [at],
+        )?;
+        let prefix = "r".repeat(117);
+        for i in 1..=250 {
+            let res_id = format!("{prefix}{i:03}");
+            let req_id = format!("req-{i:03}");
+            let lease_id = format!("{i:032x}");
+            db.execute(
+                "INSERT INTO resources(id,tag,state,fencing_token,created_at,updated_at) VALUES(?,'pack','leased',1,?,?)",
+                params![res_id, at, at],
+            )?;
+            db.execute(
+                "INSERT INTO requests(request_id,requester_id,legacy_unattributed,tag,class,duration_ns,wait_mode,wait_timeout_ns,queue_sequence,class_queue_sequence,queued_at,wait_deadline_at,queue_boot_session_id,queue_started_monotonic_ns,wait_deadline_monotonic_ns,state,outcome_code,created_at,updated_at) VALUES(?,'holder-binary-pack',0,'pack',NULL,600000000000,'no_wait',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'leased',NULL,?,?)",
+                params![req_id, at, at],
+            )?;
+            db.execute(
+                "INSERT INTO leases(id,request_id,holder_id,legacy_unattributed,resource_id,state,duration_ns,granted_at,hard_end_at,boot_session_id,granted_monotonic_ns,hard_end_monotonic_ns,fencing_token,ended_at,ended_resource_state,ended_fencing_token) VALUES(?,?,'holder-binary-pack',0,?,'active',600000000000,?,?,?,1000,600000001000,1,NULL,NULL,NULL)",
+                params![lease_id, req_id, res_id, at, end, BOOT],
+            )?;
+        }
+    }
+    let mut packed = Vec::new();
+    let mut p_cursor: Option<(String, String)> = None;
+    let mut truncated_below_limit = false;
+    loop {
+        let outcome = bin_f.store.list_resources(
+            Some("pack"),
+            p_cursor.as_ref().map(|(t, i)| (t.as_str(), i.as_str())),
+            Some(250),
+        );
+        assert_eq!(outcome.state, "ok", "code={}", outcome.code);
+        let wire = haligward_lease_wire::WireResponse::ok(
+            "resource.list",
+            None,
+            "ok",
+            outcome.data.clone(),
+        );
+        assert!(serde_json::to_vec(&wire)?.len() <= haligward_lease_wire::MAX_FRAME_BYTES);
+        let items = outcome.data["resources"].as_array().ok_or("arr")?;
+        let has_more = outcome.data["has_more"].as_bool().ok_or("has_more")?;
+        if has_more && items.len() < 250 {
+            truncated_below_limit = true;
+        }
+        for item in items {
+            let tag = item["tag"].as_str().ok_or("tag")?.to_owned();
+            let id = item["id"].as_str().ok_or("id")?.to_owned();
+            packed.push(id.clone());
+            p_cursor = Some((tag, id));
+        }
+        if !has_more {
+            break;
+        }
+    }
+    assert!(
+        truncated_below_limit,
+        "expected binary-search packing to truncate below requested limit=250"
+    );
+    assert_eq!(packed.len(), 250);
+    let prefix = "r".repeat(117);
+    assert_eq!(
+        packed.first().map(String::as_str),
+        Some(format!("{prefix}001").as_str())
+    );
+    assert_eq!(
+        packed.last().map(String::as_str),
+        Some(format!("{prefix}250").as_str())
+    );
+
+    // 8. Legacy 140-byte resource ID at a nonfinal page boundary MUST be accepted as `after_id`
+    //    continuation cursor in both Store and Protocol layers.
+    let leg_cur = Fixture::new()?;
+    let legacy_id = "r".repeat(140);
+    leg_cur.add("qa.legcur", "a-01")?;
+    leg_cur.add("qa.legcur", "z-01")?;
+    leg_cur.db()?.execute(
+        "INSERT INTO resources(id,tag,state,fencing_token,created_at,updated_at) VALUES(?,'qa.legcur','available',0,'2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:00.000000000Z')",
+        [&legacy_id],
+    )?;
+    let p1 = success(
+        leg_cur
+            .store
+            .list_resources(Some("qa.legcur"), None, Some(2)),
+        "ok",
+    )?;
+    assert_eq!(p1["has_more"], true);
+    assert_eq!(p1["resources"][0]["id"], "a-01");
+    assert_eq!(p1["resources"][1]["id"], legacy_id);
+    let p2 = success(
+        leg_cur
+            .store
+            .list_resources(Some("qa.legcur"), Some(("qa.legcur", &legacy_id)), Some(2)),
+        "ok",
+    )?;
+    assert_eq!(p2["has_more"], false);
+    assert_eq!(p2["resources"].as_array().ok_or("arr")?.len(), 1);
+    assert_eq!(p2["resources"][0]["id"], "z-01");
+
+    // Verify Protocol dispatch accepts the legacy 140-byte `after_id` cursor too.
+    let proto = haligward_lease_server::protocol::Protocol::new(
+        leg_cur.store.clone(),
+        ServerConfig::default(),
+    );
+    let raw_data: haligward_lease_server::protocol::RawObject = serde_json::from_value(json!({
+        "tag": "qa.legcur",
+        "after_tag": "qa.legcur",
+        "after_id": legacy_id,
+        "limit": 2
+    }))?;
+    let proto_resp = proto.dispatch("resource.list", "", &raw_data);
+    assert_eq!(proto_resp.state, "ok");
+    assert_eq!(proto_resp.data["resources"][0]["id"], "z-01");
     Ok(())
 }

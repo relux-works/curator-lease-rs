@@ -4,6 +4,8 @@
 pub mod authstub_hook;
 pub mod cli;
 mod flags;
+pub mod format;
+pub mod help;
 pub mod hooks;
 pub mod launch_agent;
 mod local_fs;

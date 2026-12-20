@@ -393,7 +393,10 @@ fn hooks_match(db: &Connection, input: &AcquireInput) -> Result<bool> {
         [input.request_id.as_str()],
     )?;
     for (key, value) in [
-        ("webhook_url", input.notify_webhook.as_ref().map(WebhookUrl::as_str)),
+        (
+            "webhook_url",
+            input.notify_webhook.as_ref().map(WebhookUrl::as_str),
+        ),
         (
             "sanctuary_holder",
             input.notify_sanctuary_holder.as_ref().map(ShortId::as_str),
@@ -405,7 +408,10 @@ fn hooks_match(db: &Connection, input: &AcquireInput) -> Result<bool> {
                 .as_ref()
                 .map(ShortId::as_str),
         ),
-        ("callback_name", input.notify_callback.as_ref().map(HookName::as_str)),
+        (
+            "callback_name",
+            input.notify_callback.as_ref().map(HookName::as_str),
+        ),
     ] {
         if hooks
             .first()
@@ -623,6 +629,48 @@ fn valid_identity(id: Option<&str>, legacy: bool) -> bool {
         None => legacy,
         Some(id) => !legacy && valid_requester_id(id),
     }
+}
+fn validate_persisted_waiter(sample: &ClockSample, req: &Request) -> Result<()> {
+    let started = req
+        .queue_started_monotonic_ns
+        .ok_or(StoreError::StorageUnavailable)?;
+    let deadline = req
+        .wait_deadline_monotonic_ns
+        .ok_or(StoreError::StorageUnavailable)?;
+    let timeout = req.wait_timeout_ns.ok_or(StoreError::StorageUnavailable)?;
+    if req.queue_sequence.unwrap_or(0) < 1
+        || req.outcome_code.is_some()
+        || !req.queued_at.as_deref().is_some_and(valid_timestamp)
+        || timeout <= 0
+        || req.queue_boot_session_id.as_deref() != Some(&sample.boot_session_id)
+        || started < 0
+        || started > sample.monotonic_ns
+        || deadline <= started
+        || deadline - started != timeout
+    {
+        return Err(StoreError::StorageUnavailable);
+    }
+    Ok(())
+}
+pub(crate) fn live_queued_counts_by_tag(
+    db: &Connection,
+    sample: &ClockSample,
+) -> Result<std::collections::BTreeMap<String, i64>> {
+    verify_epoch(db, sample)?;
+    let mut counts = std::collections::BTreeMap::new();
+    for row in rows(db, "SELECT * FROM requests WHERE state='queued'", [])? {
+        let req: Request = decode(row)?;
+        validate_persisted_waiter(sample, &req)?;
+        if is_deadline_reached(
+            sample.monotonic_ns,
+            req.wait_deadline_monotonic_ns
+                .ok_or(StoreError::StorageUnavailable)?,
+        ) {
+            continue;
+        }
+        *counts.entry(req.record.tag).or_insert(0) += 1;
+    }
+    Ok(counts)
 }
 pub(crate) fn queue_status(store: &Store, tag: &str) -> StoreOutcome {
     outcome(store.read(|db| {

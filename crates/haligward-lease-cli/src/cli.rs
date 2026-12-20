@@ -46,6 +46,213 @@ pub fn write_response(out: &mut dyn Write, response: &WireResponse) -> i32 {
     }
     cli_exit_status_for_code(response.code.as_deref().unwrap_or(""))
 }
+const MAX_LIST_PAGES: usize = 1_000;
+const LIST_PAGE_LIMIT: i64 = 200;
+
+fn valid_list_error(response: &WireResponse) -> bool {
+    let Some(code) = response.code.as_deref().filter(|c| !c.is_empty()) else {
+        return false;
+    };
+    if response.request_id.is_some() {
+        return false;
+    }
+    if code == "client_interrupted" {
+        return true;
+    }
+    response.data.is_empty()
+}
+
+pub(crate) fn write_cli_response(
+    out: &mut dyn Write,
+    response: &WireResponse,
+    json_output: bool,
+    expected_tag: Option<&str>,
+) -> i32 {
+    if response.state == "error" {
+        if matches!(response.op.as_str(), "pool.list" | "resource.list") {
+            return if valid_list_error(response) {
+                write_response(out, response)
+            } else {
+                write_response(out, &error(&response.op, None, "storage_unavailable"))
+            };
+        }
+        if response.code.as_deref().is_some_and(|c| !c.is_empty()) {
+            return write_response(out, response);
+        }
+        return write_response(
+            out,
+            &error(
+                &response.op,
+                response.request_id.clone(),
+                "storage_unavailable",
+            ),
+        );
+    }
+    if matches!(response.op.as_str(), "pool.list" | "resource.list") {
+        if response.state != "ok" || response.code.is_some() || response.request_id.is_some() {
+            return write_response(out, &error(&response.op, None, "storage_unavailable"));
+        }
+        let validated = match response.op.as_str() {
+            "pool.list" => crate::format::validate_pools_response(response).and_then(|pools| {
+                if json_output {
+                    Ok(())
+                } else {
+                    crate::format::render_pool_list_items(out, &pools)
+                }
+            }),
+            "resource.list" => crate::format::validate_resources_response(response, expected_tag)
+                .and_then(|resources| {
+                    if json_output {
+                        Ok(())
+                    } else {
+                        crate::format::render_resource_list_items(out, &resources)
+                    }
+                }),
+            _ => Ok(()),
+        };
+        return match validated {
+            Ok(()) if json_output => write_response(out, response),
+            Ok(()) => 0,
+            Err("write_failed") => 69,
+            Err(code) => write_response(out, &error(&response.op, None, code)),
+        };
+    }
+    write_response(out, response)
+}
+
+fn exchange_list_all(
+    request: &WireRequest,
+    transport: &dyn TransportClient,
+    cancellation: &Cancellation,
+) -> WireResponse {
+    let first = transport.exchange(request, cancellation);
+    if !matches!(request.op.as_str(), "pool.list" | "resource.list")
+        || first.state != "error"
+        || !valid_list_error(&first)
+        || first.code.as_deref() != Some("frame_too_large")
+    {
+        return first;
+    }
+    if request.op == "pool.list" {
+        let mut all_pools: Vec<PoolListItem> = Vec::new();
+        let mut after_tag: Option<String> = None;
+        for _ in 0..MAX_LIST_PAGES {
+            if cancellation.is_cancelled() {
+                return crate::transport::interrupted(request, true);
+            }
+            let mut page_req = request.clone();
+            page_req.data.clear();
+            page_req
+                .data
+                .insert("limit".into(), Value::from(LIST_PAGE_LIMIT));
+            if let Some(cursor) = &after_tag {
+                page_req
+                    .data
+                    .insert("after_tag".into(), Value::String(cursor.clone()));
+            }
+            let page = transport.exchange(&page_req, cancellation);
+            if page.state == "error" {
+                if page.code.as_deref() == Some("client_interrupted") {
+                    return crate::transport::interrupted(request, true);
+                }
+                return if valid_list_error(&page) {
+                    page
+                } else {
+                    error(&request.op, None, "storage_unavailable")
+                };
+            }
+            if page.state != "ok" || page.code.is_some() || page.request_id.is_some() {
+                return error(&request.op, None, "storage_unavailable");
+            }
+            let Ok((items, has_more)) = crate::format::validate_pools_page(&page) else {
+                return error(&request.op, None, "storage_unavailable");
+            };
+            if has_more && items.is_empty() {
+                return error(&request.op, None, "storage_unavailable");
+            }
+            for item in &items {
+                if let Some(prev) = &after_tag
+                    && item.tag.as_str() <= prev.as_str()
+                {
+                    return error(&request.op, None, "storage_unavailable");
+                }
+                after_tag = Some(item.tag.clone());
+            }
+            all_pools.extend(items);
+            if !has_more {
+                let mut data = Map::new();
+                let Ok(value) = serde_json::to_value(all_pools) else {
+                    return error(&request.op, None, "storage_unavailable");
+                };
+                data.insert("pools".into(), value);
+                return WireResponse::ok("pool.list", None, "ok", data);
+            }
+        }
+        return error(&request.op, None, "frame_too_large");
+    }
+
+    let expected_tag = request.data.get("tag").and_then(Value::as_str);
+    let mut all_resources: Vec<ResourceListItem> = Vec::new();
+    let mut cursor: Option<(String, String)> = None;
+    for _ in 0..MAX_LIST_PAGES {
+        if cancellation.is_cancelled() {
+            return crate::transport::interrupted(request, true);
+        }
+        let mut page_req = request.clone();
+        page_req.data.remove("after_tag");
+        page_req.data.remove("after_id");
+        page_req
+            .data
+            .insert("limit".into(), Value::from(LIST_PAGE_LIMIT));
+        if let Some((ref at, ref ai)) = cursor {
+            page_req
+                .data
+                .insert("after_tag".into(), Value::String(at.clone()));
+            page_req
+                .data
+                .insert("after_id".into(), Value::String(ai.clone()));
+        }
+        let page = transport.exchange(&page_req, cancellation);
+        if page.state == "error" {
+            if page.code.as_deref() == Some("client_interrupted") {
+                return crate::transport::interrupted(request, true);
+            }
+            return if valid_list_error(&page) {
+                page
+            } else {
+                error(&request.op, None, "storage_unavailable")
+            };
+        }
+        if page.state != "ok" || page.code.is_some() || page.request_id.is_some() {
+            return error(&request.op, None, "storage_unavailable");
+        }
+        let Ok((items, has_more)) = crate::format::validate_resources_page(&page, expected_tag)
+        else {
+            return error(&request.op, None, "storage_unavailable");
+        };
+        if has_more && items.is_empty() {
+            return error(&request.op, None, "storage_unavailable");
+        }
+        for item in &items {
+            if let Some((ref prev_tag, ref prev_id)) = cursor
+                && (item.tag.as_str(), item.id.as_str()) <= (prev_tag.as_str(), prev_id.as_str())
+            {
+                return error(&request.op, None, "storage_unavailable");
+            }
+            cursor = Some((item.tag.clone(), item.id.clone()));
+        }
+        all_resources.extend(items);
+        if !has_more {
+            let mut data = Map::new();
+            let Ok(value) = serde_json::to_value(all_resources) else {
+                return error(&request.op, None, "storage_unavailable");
+            };
+            data.insert("resources".into(), value);
+            return WireResponse::ok("resource.list", None, "ok", data);
+        }
+    }
+    error(&request.op, None, "frame_too_large")
+}
 pub(crate) fn write_json(out: &mut dyn Write, value: &Value) -> i32 {
     match json_line(value) {
         Ok(raw) if out.write_all(&raw).is_ok() => 0,
@@ -90,9 +297,17 @@ fn integer(value: &str, min: i64, max: i64) -> Result<Value, &'static str> {
 }
 /// Builds a validated native RPC request without opening a transport or reflecting rejected values.
 pub fn build_request(args: &[String], has_token: bool) -> Result<WireRequest, Box<WireResponse>> {
+    build_request_with_format(args, has_token).map(|(request, _)| request)
+}
+
+pub(crate) fn build_request_with_format(
+    args: &[String],
+    has_token: bool,
+) -> Result<(WireRequest, bool), Box<WireResponse>> {
     let a = args.first().map(String::as_str).unwrap_or("");
     let b = args.get(1).map(String::as_str).unwrap_or("");
     let (op, values, bools): (&str, &[&str], &[&str]) = match (a, b) {
+        ("resource", "list") => ("resource.list", &["--tag"], &["--json"]),
         ("resource", "add") => (
             "resource.add",
             &["--tag", "--id", "--mode", "--requester-id", "--class"],
@@ -147,6 +362,7 @@ pub fn build_request(args: &[String], has_token: bool) -> Result<WireRequest, Bo
             &["--id", "--requester-id", "--reason"],
             &["--json"],
         ),
+        ("pool", "list") => ("pool.list", &[], &["--json"]),
         ("pool", "configure") => (
             "pool.configure",
             &[
@@ -195,7 +411,8 @@ pub fn build_request(args: &[String], has_token: bool) -> Result<WireRequest, Bo
     if f.invalid && needs_caller && f.has("--requester-id") && f.get("--requester-id").is_empty() {
         return Err(Box::new(error(op, safe_id, "invalid_requester_id")));
     }
-    if f.invalid || !f.has("--json") {
+    let json_optional = matches!(op, "pool.list" | "resource.list");
+    if f.invalid || (!json_optional && !f.has("--json")) {
         return Err(Box::new(error(op, safe_id, "invalid_request")));
     }
     let mut request = WireRequest {
@@ -209,6 +426,14 @@ pub fn build_request(args: &[String], has_token: bool) -> Result<WireRequest, Bo
     let result = (|| -> Result<(), &'static str> {
         let d = &mut request.data;
         match op {
+            "resource.list" => {
+                if f.has("--tag") {
+                    d.insert(
+                        "tag".into(),
+                        require(f.get("--tag"), valid_tag_or_resource_id, "invalid_tag")?,
+                    );
+                }
+            }
             "resource.add" | "resource.disable" | "resource.enable" | "resource.recover" => {
                 requester(&f, d, has_token)?;
                 if op == "resource.add" {
@@ -440,7 +665,7 @@ pub fn build_request(args: &[String], has_token: bool) -> Result<WireRequest, Bo
         Ok(())
     })();
     result.map_err(|code| Box::new(error(op, safe_id, code)))?;
-    Ok(request)
+    Ok((request, f.has("--json")))
 }
 
 pub fn run_env() -> i32 {
@@ -508,16 +733,30 @@ pub fn run_rpc(
     cancellation: &Cancellation,
     transport: &dyn TransportClient,
 ) -> i32 {
-    let response = match build_request(args, !token.is_empty()) {
-        Ok(mut request) => {
-            if !token.is_empty() {
-                request.auth_token = Some(token.into());
+    let (response, json_output, expected_tag) =
+        match build_request_with_format(args, !token.is_empty()) {
+            Ok((mut request, json_output)) => {
+                if !token.is_empty() {
+                    request.auth_token = Some(token.into());
+                }
+                let expected_tag = if request.op == "resource.list" {
+                    request
+                        .data
+                        .get("tag")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                } else {
+                    None
+                };
+                (
+                    exchange_list_all(&request, transport, cancellation),
+                    json_output,
+                    expected_tag,
+                )
             }
-            transport.exchange(&request, cancellation)
-        }
-        Err(response) => *response,
-    };
-    write_response(stdout, &response)
+            Err(response) => (*response, true, None),
+        };
+    write_cli_response(stdout, &response, json_output, expected_tag.as_deref())
 }
 #[allow(clippy::too_many_arguments)]
 pub fn run_with_hooks(
@@ -531,6 +770,9 @@ pub fn run_with_hooks(
     token_hook: &dyn TokenHook,
 ) -> i32 {
     haligward_lease_server::tls::ensure_crypto_provider();
+    if let Some(code) = crate::help::try_render(args, stdout) {
+        return code;
+    }
     let first = args.first().map(String::as_str).unwrap_or("");
     match first {
         "launch-agent" => return crate::launch_agent::run(args, stdout, stderr),
@@ -558,10 +800,17 @@ pub fn run_with_hooks(
             &crate::service_ops::SystemService,
         );
     }
-    let Ok((args, url, mut token, session_file)) = extract_transport_flags(args, base_url, token)
+    let Ok((args, url, mut token, session_file, consumed_url)) =
+        extract_transport_flags_with_meta(args, base_url, token)
     else {
         return write_response(stdout, &error("cli", None, "invalid_request"));
     };
+    if consumed_url && !crate::transport::valid_http_base_url(&url) {
+        return write_response(stdout, &error("cli", None, "invalid_request"));
+    }
+    if let Some(code) = crate::help::try_render_explicit(&args, stdout) {
+        return code;
+    }
     match args.first().map(String::as_str).unwrap_or("") {
         "auth" => return crate::sso_auth_cmd::run(&args[1..], &url, &token, stdout, stderr),
         "sso" => return crate::sso_admin_cmd::run(&args[1..], &url, &token, stdout, stderr),
@@ -578,7 +827,7 @@ pub fn run_with_hooks(
         );
     }
     if !url.is_empty() {
-        if !crate::transport::valid_http_base_url(&url) {
+        if !crate::transport::valid_http_base_url(&url) || args.is_empty() {
             return write_response(stdout, &error("cli", None, "invalid_request"));
         }
         let cached = match crate::sso_auth_cmd::resolve_bearer(&url, &token, &session_file, stderr)
@@ -589,8 +838,8 @@ pub fn run_with_hooks(
             }
             Err(_) => return write_response(stdout, &error("cli", None, "permissions_invalid")),
         };
-        let mut request = match build_request(&args, !token.is_empty()) {
-            Ok(request) => request,
+        let (mut request, json_output) = match build_request_with_format(&args, !token.is_empty()) {
+            Ok(built) => built,
             Err(response) => return write_response(stdout, &response),
         };
         if cancellation.is_cancelled() {
@@ -603,9 +852,21 @@ pub fn run_with_hooks(
         if !token.is_empty() {
             request.auth_token = Some(token.clone());
         }
-        write_response(
+        let expected_tag = if request.op == "resource.list" {
+            request
+                .data
+                .get("tag")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        } else {
+            None
+        };
+        let client = HttpClient::new(&url, &token);
+        write_cli_response(
             stdout,
-            &HttpClient::new(&url, &token).exchange(&request, cancellation),
+            &exchange_list_all(&request, &client, cancellation),
+            json_output,
+            expected_tag.as_deref(),
         )
     } else {
         if !session_file.is_empty() {
@@ -622,6 +883,15 @@ pub fn extract_transport_flags(
     base_url: &str,
     token: &str,
 ) -> Result<(Vec<String>, String, String, String), &'static str> {
+    extract_transport_flags_with_meta(args, base_url, token)
+        .map(|(rem, url, tok, session, _)| (rem, url, tok, session))
+}
+
+fn extract_transport_flags_with_meta(
+    args: &[String],
+    base_url: &str,
+    token: &str,
+) -> Result<(Vec<String>, String, String, String, bool), &'static str> {
     let mut remaining = Vec::new();
     let mut url = base_url.to_owned();
     let mut tok = token.to_owned();
@@ -664,11 +934,12 @@ pub fn extract_transport_flags(
         }
     }
     if !session.is_empty()
+        && !crate::help::is_explicit_help(&remaining)
         && (matches!(remaining.first().map(String::as_str), Some("auth" | "sso"))
             || (remaining.first().map(String::as_str) == Some("service")
                 && remaining.get(1).map(String::as_str) == Some("status")))
     {
         remaining.extend(["--session-file".into(), std::mem::take(&mut session)]);
     }
-    Ok((remaining, url, tok, session))
+    Ok((remaining, url, tok, session, seen.contains("--url")))
 }
