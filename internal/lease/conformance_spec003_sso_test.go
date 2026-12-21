@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/haligward-lease/internal/authstub"
+	"github.com/relux-works/curator-lease-rs/internal/authstub"
 	"github.com/relux-works/seallink-sso/pkg/rbacadmin"
 	"github.com/relux-works/seallink-sso/pkg/seallinksso"
 	"github.com/relux-works/seallink-sso/pkg/seallinkwire"

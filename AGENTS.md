@@ -1,6 +1,6 @@
-# Haligward Lease
+# Curator Lease
 
-This is the public repository for [Haligward Lease](https://github.com/relux-works/haligward-lease). Keep all committed content public-safe: do not include personal paths, internal hostnames, personal names, hardware or SIM identifiers, internal board IDs, credentials, or private operational details.
+This is the public repository for [Curator Lease](https://github.com/relux-works/curator-lease-rs) (clean CLI binary `curator-lease`). Keep all committed content public-safe: do not include personal paths, internal hostnames, personal names, hardware or SIM identifiers, internal board IDs, credentials, or private operational details.
 
 ## Workflow
 
@@ -12,10 +12,10 @@ This is the public repository for [Haligward Lease](https://github.com/relux-wor
 
 ## Architecture mandate
 
-Haligward Lease is a cross-machine resource leasing service. It exposes a local Unix socket and an HTTP/JSON API for clients on other machines. Pool policies must remain dynamic and support per-pool lease, wait, priority, and concurrency limits. Expiry and preemption actively trigger eviction hooks, including webhooks, Sanctuary notifications, and allowlisted callbacks.
+Curator Lease is a cross-machine resource leasing service. It exposes a local Unix socket and an HTTP/JSON API for clients on other machines. Pool policies must remain dynamic and support per-pool lease, wait, priority, and concurrency limits. Expiry and preemption actively trigger eviction hooks, including webhooks, Sanctuary notifications, and allowlisted callbacks.
 
-Every authenticated mutation and lease reservation is bound to an identity verified through SealLink SSO (`github.com/relux-works/seallink-sso/pkg/seallinksso` + `pkg/rbacadmin`, default when `--seallink-service-id` is configured) or the opt-in local JWS stub in `internal/authstub` (`authstub.IdentityVerifier`, `typ: "lease-auth-stub+jwt"`, default issuer `haligward-lease-auth-stub`). Enforce `superadmin`/`admin`/`user`/`guest` SSO roles alongside the `admin`, `consumer`, and `watcher` pool RBAC roles.
+Every authenticated mutation and lease reservation is bound to an identity verified through SealLink SSO (`github.com/relux-works/seallink-sso/pkg/seallinksso` + `pkg/rbacadmin`, default when `--seallink-service-id` is configured) or the opt-in local JWS stub in `internal/authstub` (`authstub.IdentityVerifier`, `typ: "lease-auth-stub+jwt"`, default issuer `curator-lease-auth-stub`). Enforce `superadmin`/`admin`/`user`/`guest` SSO roles alongside the `admin`, `consumer`, and `watcher` pool RBAC roles.
 
 ## Backwards-compatibility invariants
 
-Preserve environment-variable precedence `HALIGWARD_LEASE_*` > `ARCHON_LEASE_*` > `SWARMA_LEASE_*`; state-directory migration `~/.haligward-lease` > `~/.archon-lease` > `~/.swarma-lease`; the `cmd/archon-lease` and `cmd/swarma-lease` CLI entry points; webhook headers `X-Haligward-Lease-*` and `X-Archon-Lease-*`; and Sanctuary lookup `haligward-sanctuary` > `archon-sanctuary`. Changes to these behaviors require corresponding tests and documentation.
+Preserve environment-variable precedence `CURATOR_LEASE_*` > `HALIGWARD_LEASE_*` > `ARCHON_LEASE_*` > `SWARMA_LEASE_*`; state-directory migration `~/.curator/lease` > `~/.haligward-lease` > `~/.archon-lease` > `~/.swarma-lease`; the `curator-lease` primary binary plus `haligward-lease`, `archon-lease`, and `swarma-lease` CLI compatibility entry points (Rust `crates/curator-lease-cli/src/bin/` and Go `cmd/`); webhook headers `X-Curator-Lease-*`, `X-Haligward-Lease-*`, and `X-Archon-Lease-*`; and Sanctuary lookup `curator-sanctuary` > `haligward-sanctuary` > `archon-sanctuary`. Changes to these behaviors require corresponding tests and documentation.

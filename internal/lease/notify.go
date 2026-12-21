@@ -3,7 +3,7 @@ package lease
 import (
 	"sync"
 
-	"github.com/relux-works/haligward-lease/internal/sqlite"
+	"github.com/relux-works/curator-lease-rs/internal/sqlite"
 )
 
 type TerminalEvent struct {

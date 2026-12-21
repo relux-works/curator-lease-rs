@@ -1,0 +1,27 @@
+[package]
+name = "curator-lease-authstub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+curator-lease-core = { path = "../curator-lease-core" }
+curator-lease-wire = { path = "../curator-lease-wire" }
+base64 = "0.22"
+ed25519-dalek = { version = "2.2", features = ["pkcs8", "pem", "rand_core", "zeroize"] }
+hmac = "0.12"
+rand_core = { version = "0.6", features = ["getrandom"] }
+rustix = { version = "1", features = ["fs", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2.6"
+thiserror = "2"
+zeroize = "1.8"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -11,7 +11,7 @@ import (
 
 const (
 	defaultServiceListen    = "127.0.0.1:9110"
-	defaultServiceID        = "haligward-lease.local"
+	defaultServiceID        = "curator-lease.local"
 	defaultSealLinkRegistry = "http://127.0.0.1:9106"
 	servicePlistName        = launchAgentLabel + ".plist"
 )
@@ -66,7 +66,7 @@ func validateInstalledBinary(binPath string, allowDevPath bool, isTemp func(stri
 	}
 	lst, err := os.Lstat(absPath)
 	if err != nil {
-		return "", fmt.Errorf("binary %s: %w (install standalone binary to ~/.local/bin/haligward-lease)", absPath, err)
+		return "", fmt.Errorf("binary %s: %w (install standalone binary to ~/.local/bin/curator-lease)", absPath, err)
 	}
 	isSymlink := lst.Mode()&os.ModeSymlink != 0
 	resolved, err := filepath.EvalSymlinks(absPath)
@@ -92,13 +92,13 @@ func validateInstalledBinary(binPath string, allowDevPath bool, isTemp func(stri
 	}
 	if !allowDevPath {
 		if isSymlink {
-			return "", fmt.Errorf("refusing symlinked binary %s -> %s: install a standalone binary to ~/.local/bin/haligward-lease (or pass --allow-dev-path)", absPath, resolved)
+			return "", fmt.Errorf("refusing symlinked binary %s -> %s: install a standalone binary to ~/.local/bin/curator-lease (or pass --allow-dev-path)", absPath, resolved)
 		}
 		if hasGitAncestor(resolved) {
-			return "", fmt.Errorf("refusing mutable git repo binary path %s: install a standalone binary to ~/.local/bin/haligward-lease (or pass --allow-dev-path)", resolved)
+			return "", fmt.Errorf("refusing mutable git repo binary path %s: install a standalone binary to ~/.local/bin/curator-lease (or pass --allow-dev-path)", resolved)
 		}
 		if isTemp != nil && isTemp(resolved) {
-			return "", fmt.Errorf("refusing temporary binary path %s: install a standalone binary to ~/.local/bin/haligward-lease (or pass --allow-dev-path)", resolved)
+			return "", fmt.Errorf("refusing temporary binary path %s: install a standalone binary to ~/.local/bin/curator-lease (or pass --allow-dev-path)", resolved)
 		}
 	}
 	return resolved, nil

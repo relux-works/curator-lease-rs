@@ -99,13 +99,26 @@ func TestDefaultSocketPathFitsRealisticHomes(t *testing.T) {
 	}
 }
 
-// TestDefaultStateDirPrefersHaligwardAndFallsBackByMigrationOrder covers fresh, legacy-only, and mixed state directories.
-func TestDefaultStateDirPrefersHaligwardAndFallsBackByMigrationOrder(t *testing.T) {
+// TestDefaultStateDirPrefersCuratorAndFallsBackByMigrationOrder covers fresh, legacy-only, and mixed state directories.
+func TestDefaultStateDirPrefersCuratorAndFallsBackByMigrationOrder(t *testing.T) {
 	t.Run("fresh home", func(t *testing.T) {
-		home := t.TempDir()
-		want := filepath.Join(home, ".haligward-lease")
+		home, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := filepath.Join(home, ".curator", "lease")
 		if got := defaultStateDir(home); got != want {
 			t.Fatalf("state dir=%q want %q", got, want)
+		}
+		if err := checkDirectoryComponents(want, true); err != nil {
+			t.Fatalf("checkDirectoryComponents(%q): %v", want, err)
+		}
+		if err := ensureStateDir(want, uint32(os.Geteuid())); err != nil {
+			t.Fatalf("ensureStateDir(%q): %v", want, err)
+		}
+		info, err := os.Lstat(want)
+		if err != nil || info.Mode().Perm() != 0700 {
+			t.Fatalf("fresh curator lease state dir stat=%v err=%v", info, err)
 		}
 	})
 	t.Run("swarma only", func(t *testing.T) {
@@ -135,16 +148,47 @@ func TestDefaultStateDirPrefersHaligwardAndFallsBackByMigrationOrder(t *testing.
 			}
 		})
 	}
-	t.Run("haligward alongside legacy", func(t *testing.T) {
+	t.Run("haligward alongside legacy and empty curator dir", func(t *testing.T) {
 		home := t.TempDir()
 		want := filepath.Join(home, ".haligward-lease")
-		for _, name := range []string{".haligward-lease", ".archon-lease", ".swarma-lease"} {
+		for _, name := range []string{".curator", ".haligward-lease", ".archon-lease", ".swarma-lease"} {
 			if err := os.Mkdir(filepath.Join(home, name), 0700); err != nil {
 				t.Fatal(err)
 			}
 		}
 		if got := defaultStateDir(home); got != want {
 			t.Fatalf("state dir=%q want %q", got, want)
+		}
+	})
+	t.Run("curator alongside legacy", func(t *testing.T) {
+		home := t.TempDir()
+		want := filepath.Join(home, ".curator", "lease")
+		for _, name := range []string{".haligward-lease", ".archon-lease", ".swarma-lease"} {
+			if err := os.Mkdir(filepath.Join(home, name), 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.MkdirAll(want, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if got := defaultStateDir(home); got != want {
+			t.Fatalf("state dir=%q want %q", got, want)
+		}
+	})
+	t.Run("symlinked curator dir fails closed", func(t *testing.T) {
+		home, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(home, "target")
+		if err := os.Mkdir(target, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(home, ".curator")); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkDirectoryComponents(filepath.Join(home, ".curator", "lease"), true); err == nil {
+			t.Fatalf("expected symlinked .curator to be rejected")
 		}
 	})
 }

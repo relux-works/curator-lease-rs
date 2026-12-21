@@ -214,7 +214,7 @@ func stagePlist(path string, content []byte, syncFile func(*os.File) error) (*st
 			p.cleanup()
 		}
 	}()
-	tmp, err := os.CreateTemp(dir, ".haligward-lease-*.plist.tmp")
+	tmp, err := os.CreateTemp(dir, ".curator-lease-*.plist.tmp")
 	if err != nil {
 		return nil, err
 	}
@@ -367,7 +367,7 @@ func isServiceLifecycleInvocation(args []string) bool {
 
 func runServiceCommand(args []string, baseURL, explicitToken string, stdout, stderr io.Writer, deps leaseServiceDeps) int {
 	if len(args) == 0 {
-		_, _ = fmt.Fprintln(stderr, "usage: haligward-lease service <install|uninstall|status> [flags]")
+		_, _ = fmt.Fprintln(stderr, "usage: curator-lease service <install|uninstall|status> [flags]")
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -498,7 +498,7 @@ func parseServiceInstallFlags(args []string, deps leaseServiceDeps) (leaseServic
 	}
 	spec.ListenAddr = listenAddr
 	if binPath == "" {
-		binPath = filepath.Join(homeDir, ".local", "bin", "haligward-lease")
+		binPath = filepath.Join(homeDir, ".local", "bin", "curator-lease")
 	}
 	tempFn := deps.isTempPath
 	if tempFn == nil {
@@ -510,7 +510,7 @@ func parseServiceInstallFlags(args []string, deps leaseServiceDeps) (leaseServic
 	}
 	spec.BinaryPath = resolvedBin
 	if stateDir == "" {
-		stateDir = filepath.Join(homeDir, ".haligward-lease")
+		stateDir = filepath.Join(homeDir, ".curator", "lease")
 	}
 	spec.StateDir, err = filepath.Abs(stateDir)
 	if err != nil {

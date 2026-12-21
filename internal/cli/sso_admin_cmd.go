@@ -13,7 +13,7 @@ import (
 
 func runSSOCommand(args []string, baseURL, explicitToken string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		_, _ = fmt.Fprintln(stderr, "usage: haligward-lease sso <status|list|identities|guests|approve|invite|revoke|login> [flags]")
+		_, _ = fmt.Fprintln(stderr, "usage: curator-lease sso <status|list|identities|guests|approve|invite|revoke|login> [flags]")
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -49,7 +49,7 @@ func requireSSOBearer(baseURL, explicitToken, sessionFile string, stderr io.Writ
 		return "", 1
 	}
 	if tok == "" {
-		_, _ = fmt.Fprintf(stderr, "sso: not authenticated on %s (run: haligward-lease auth login-sso --name <id/...>)\n", baseURL)
+		_, _ = fmt.Fprintf(stderr, "sso: not authenticated on %s (run: curator-lease auth login-sso --name <id/...>)\n", baseURL)
 		return "", 6
 	}
 	return tok, 0

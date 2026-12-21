@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/haligward-lease/internal/authstub"
-	"github.com/relux-works/haligward-lease/internal/sqlite"
+	"github.com/relux-works/curator-lease-rs/internal/authstub"
+	"github.com/relux-works/curator-lease-rs/internal/sqlite"
 )
 
 // TestC1SchemaV3MigratesToV4WithoutLosingAudit proves a canonical v3 schema migrates transactionally and retains its existing audit sequence and rows.
@@ -289,6 +289,10 @@ func TestC1EvictionHooksDeliverExpiryAndAdminEvents(t *testing.T) {
 		mac := hmac.New(sha256.New, []byte("secret"))
 		_, _ = mac.Write(body)
 		signature := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+		if got, want := r.Header.Get("X-Curator-Lease-Signature"), signature; got != want {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
 		if got, want := r.Header.Get("X-Haligward-Lease-Signature"), signature; got != want {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -297,7 +301,7 @@ func TestC1EvictionHooksDeliverExpiryAndAdminEvents(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		if got := r.Header.Get("X-Haligward-Lease-Event"); got == "" || r.Header.Get("X-Archon-Lease-Event") != got {
+		if got := r.Header.Get("X-Curator-Lease-Event"); got == "" || r.Header.Get("X-Haligward-Lease-Event") != got || r.Header.Get("X-Archon-Lease-Event") != got {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}

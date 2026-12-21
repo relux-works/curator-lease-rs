@@ -1,0 +1,17 @@
+[package]
+name = "curator-lease-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = ["debug"]
+debug = []
+
+[lib]
+name = "curator_lease_core"
+path = "src/lib.rs"
+
+[lints]
+workspace = true

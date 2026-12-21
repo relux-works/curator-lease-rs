@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/relux-works/haligward-lease/internal/lease"
+	"github.com/relux-works/curator-lease-rs/internal/lease"
 )
 
 // TestC2TokenAndRBACCLIEndToEnd proves token keygen/issue/verify (EdDSA & HS256), serve auth config flags, rbac grant/list/revoke, and admin/consumer/watcher exit codes (exit 6 on unauthenticated/forbidden) work end-to-end without leaking secrets.

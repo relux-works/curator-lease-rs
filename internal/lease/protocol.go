@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/relux-works/haligward-lease/internal/authstub"
+	"github.com/relux-works/curator-lease-rs/internal/authstub"
 )
 
 var (

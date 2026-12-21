@@ -19,8 +19,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/relux-works/haligward-lease/internal/authstub"
-	"github.com/relux-works/haligward-lease/internal/lease"
+	"github.com/relux-works/curator-lease-rs/internal/authstub"
+	"github.com/relux-works/curator-lease-rs/internal/lease"
 )
 
 type commandError struct {
@@ -44,8 +44,10 @@ func firstNonEmptyEnv(keys ...string) string {
 	return ""
 }
 
+const cliVersion = "0.1.0"
+
 func Run(args []string, stdout, stderr io.Writer) int {
-	return runWithTransport(args, stdout, stderr, firstNonEmptyEnv("HALIGWARD_LEASE_URL", "ARCHON_LEASE_URL", "SWARMA_LEASE_URL"), firstNonEmptyEnv("HALIGWARD_LEASE_TOKEN", "ARCHON_LEASE_TOKEN", "SWARMA_LEASE_TOKEN"))
+	return runWithTransport(args, stdout, stderr, firstNonEmptyEnv("CURATOR_LEASE_URL", "HALIGWARD_LEASE_URL", "ARCHON_LEASE_URL", "SWARMA_LEASE_URL"), firstNonEmptyEnv("CURATOR_LEASE_TOKEN", "HALIGWARD_LEASE_TOKEN", "ARCHON_LEASE_TOKEN", "SWARMA_LEASE_TOKEN"))
 }
 
 // RunAtURL runs the CLI against a remote HTTP server and is useful for end-to-end callers.
@@ -54,9 +56,15 @@ func RunAtURL(args []string, stdout, stderr io.Writer, url, token string) int {
 }
 
 func runWithTransport(args []string, stdout, stderr io.Writer, baseURL, token string) int {
+	if len(args) == 1 && (args[0] == "--version" || args[0] == "-V") {
+		if _, err := fmt.Fprintf(stdout, "curator-lease %s\n", cliVersion); err != nil {
+			return 69
+		}
+		return 0
+	}
 	if len(args) > 0 && args[0] == "launch-agent" {
 		if len(args) != 1 {
-			_, _ = fmt.Fprintln(stderr, "usage: haligward-lease launch-agent")
+			_, _ = fmt.Fprintln(stderr, "usage: curator-lease launch-agent")
 			return 2
 		}
 		return writeLaunchAgent(stdout, stderr)
@@ -211,21 +219,21 @@ func runServeConfig(stderr io.Writer, config lease.Config) int {
 func parseServeConfig(args []string) (lease.Config, error) {
 	config := lease.Config{
 		Callbacks:         map[string][]string{},
-		AuthProvider:      firstNonEmptyEnv("HALIGWARD_LEASE_AUTH_PROVIDER"),
-		SealLinkServiceID: firstNonEmptyEnv("HALIGWARD_LEASE_SEALLINK_SERVICE_ID"),
-		SealLinkRegistry:  firstNonEmptyEnv("HALIGWARD_LEASE_SEALLINK_REGISTRY"),
-		SealLinkNetwork:   firstNonEmptyEnv("HALIGWARD_LEASE_SEALLINK_NETWORK"),
-		SealLinkGenesis:   firstNonEmptyEnv("HALIGWARD_LEASE_SEALLINK_GENESIS"),
-		SealLinkStateFile: firstNonEmptyEnv("HALIGWARD_LEASE_SEALLINK_STATE_FILE"),
+		AuthProvider:      firstNonEmptyEnv("CURATOR_LEASE_AUTH_PROVIDER", "HALIGWARD_LEASE_AUTH_PROVIDER"),
+		SealLinkServiceID: firstNonEmptyEnv("CURATOR_LEASE_SEALLINK_SERVICE_ID", "HALIGWARD_LEASE_SEALLINK_SERVICE_ID"),
+		SealLinkRegistry:  firstNonEmptyEnv("CURATOR_LEASE_SEALLINK_REGISTRY", "HALIGWARD_LEASE_SEALLINK_REGISTRY"),
+		SealLinkNetwork:   firstNonEmptyEnv("CURATOR_LEASE_SEALLINK_NETWORK", "HALIGWARD_LEASE_SEALLINK_NETWORK"),
+		SealLinkGenesis:   firstNonEmptyEnv("CURATOR_LEASE_SEALLINK_GENESIS", "HALIGWARD_LEASE_SEALLINK_GENESIS"),
+		SealLinkStateFile: firstNonEmptyEnv("CURATOR_LEASE_SEALLINK_STATE_FILE", "HALIGWARD_LEASE_SEALLINK_STATE_FILE"),
 	}
-	if raw := firstNonEmptyEnv("HALIGWARD_LEASE_SUPERADMIN_TTL"); raw != "" {
+	if raw := firstNonEmptyEnv("CURATOR_LEASE_SUPERADMIN_TTL", "HALIGWARD_LEASE_SUPERADMIN_TTL"); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil || d < time.Second {
 			return lease.Config{}, errors.New("invalid superadmin ttl")
 		}
 		config.SuperadminTTL = d
 	}
-	if raw := firstNonEmptyEnv("HALIGWARD_LEASE_SESSION_TTL"); raw != "" {
+	if raw := firstNonEmptyEnv("CURATOR_LEASE_SESSION_TTL", "HALIGWARD_LEASE_SESSION_TTL"); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil || d < time.Second {
 			return lease.Config{}, errors.New("invalid session ttl")
@@ -238,10 +246,10 @@ func parseServeConfig(args []string) (lease.Config, error) {
 	var issuers []string
 	var bootstrapAdmins []string
 	var bootstrapSuperadmins []string
-	if envAdmins := firstNonEmptyEnv("HALIGWARD_LEASE_BOOTSTRAP_ADMIN", "ARCHON_LEASE_BOOTSTRAP_ADMIN", "SWARMA_LEASE_BOOTSTRAP_ADMIN"); envAdmins != "" {
+	if envAdmins := firstNonEmptyEnv("CURATOR_LEASE_BOOTSTRAP_ADMIN", "HALIGWARD_LEASE_BOOTSTRAP_ADMIN", "ARCHON_LEASE_BOOTSTRAP_ADMIN", "SWARMA_LEASE_BOOTSTRAP_ADMIN"); envAdmins != "" {
 		bootstrapAdmins = append(bootstrapAdmins, envAdmins)
 	}
-	if envSuper := firstNonEmptyEnv("HALIGWARD_LEASE_SEALLINK_BOOTSTRAP_SUPERADMIN"); envSuper != "" {
+	if envSuper := firstNonEmptyEnv("CURATOR_LEASE_SEALLINK_BOOTSTRAP_SUPERADMIN", "HALIGWARD_LEASE_SEALLINK_BOOTSTRAP_SUPERADMIN"); envSuper != "" {
 		bootstrapSuperadmins = append(bootstrapSuperadmins, envSuper)
 	}
 	for i := 0; i < len(args); i++ {

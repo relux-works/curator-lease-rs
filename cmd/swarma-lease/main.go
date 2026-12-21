@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/relux-works/haligward-lease/internal/cli"
+	"github.com/relux-works/curator-lease-rs/internal/cli"
 )
 
 func main() {

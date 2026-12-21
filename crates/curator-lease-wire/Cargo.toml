@@ -1,0 +1,16 @@
+[package]
+name = "curator-lease-wire"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+curator-lease-core = { path = "../curator-lease-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+unicode-general-category = "1"
+url = "2"
+
+[lints]
+workspace = true

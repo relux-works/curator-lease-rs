@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/relux-works/haligward-lease/internal/sqlite"
+	"github.com/relux-works/curator-lease-rs/internal/sqlite"
 )
 
 type SanctuaryNotifier interface {
@@ -136,12 +136,14 @@ func (s *Server) deliverEvictionTarget(channel, target string, notice EvictionNo
 			req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(payload))
 			if err == nil {
 				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("X-Curator-Lease-Event", notice.Event)
 				req.Header.Set("X-Haligward-Lease-Event", notice.Event)
 				req.Header.Set("X-Archon-Lease-Event", notice.Event)
 				if len(s.config.WebhookSecret) > 0 {
 					mac := hmac.New(sha256.New, s.config.WebhookSecret)
 					_, _ = mac.Write(payload)
 					signature := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+					req.Header.Set("X-Curator-Lease-Signature", signature)
 					req.Header.Set("X-Haligward-Lease-Signature", signature)
 					req.Header.Set("X-Archon-Lease-Signature", signature)
 				}
@@ -194,7 +196,10 @@ func (s *Server) deliverEvictionTarget(channel, target string, notice EvictionNo
 		}
 		binary := s.config.SanctuaryBin
 		if binary == "" {
-			binary, _ = exec.LookPath("haligward-sanctuary")
+			binary, _ = exec.LookPath("curator-sanctuary")
+			if binary == "" {
+				binary, _ = exec.LookPath("haligward-sanctuary")
+			}
 			if binary == "" {
 				binary, _ = exec.LookPath("archon-sanctuary")
 			}

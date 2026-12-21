@@ -10,7 +10,10 @@ import (
 	"time"
 )
 
-const sessionsSchemaV1 = "haligward-lease-sessions/v1"
+const (
+	sessionsSchemaV1       = "curator-lease-sessions/v1"
+	legacySessionsSchemaV1 = "haligward-lease-sessions/v1"
+)
 
 // CachedSession stores one host-scoped SealLink SSO session in a 0600 file.
 type CachedSession struct {
@@ -24,27 +27,27 @@ type CachedSession struct {
 	UpdatedAt int64  `json:"updated_at,omitempty"`
 }
 
-// SessionCache is the on-disk haligward-lease-sessions/v1 JSON document.
+// SessionCache is the on-disk curator-lease-sessions/v1 JSON document.
 type SessionCache struct {
 	Schema   string                   `json:"schema"`
 	Sessions map[string]CachedSession `json:"sessions"`
 }
 
 // SessionCachePath resolves the host-scoped session cache file path:
-// explicit (--session-file) > HALIGWARD_LEASE_SESSION_FILE >
-// $XDG_CONFIG_HOME/haligward-lease/sessions.json > ~/.config/haligward-lease/sessions.json.
+// explicit (--session-file) > CURATOR_LEASE_SESSION_FILE > HALIGWARD_LEASE_SESSION_FILE >
+// $XDG_CONFIG_HOME/curator-lease/sessions.json > ~/.config/curator-lease/sessions.json.
 func SessionCachePath(explicit string) string {
 	if p := strings.TrimSpace(explicit); p != "" {
 		return p
 	}
-	if p := firstNonEmptyEnv("HALIGWARD_LEASE_SESSION_FILE", "ARCHON_LEASE_SESSION_FILE"); p != "" {
+	if p := firstNonEmptyEnv("CURATOR_LEASE_SESSION_FILE", "HALIGWARD_LEASE_SESSION_FILE", "ARCHON_LEASE_SESSION_FILE"); p != "" {
 		return p
 	}
 	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
-		return filepath.Join(xdg, "haligward-lease", "sessions.json")
+		return filepath.Join(xdg, "curator-lease", "sessions.json")
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".config", "haligward-lease", "sessions.json")
+	return filepath.Join(home, ".config", "curator-lease", "sessions.json")
 }
 
 func normalizeSessionURL(raw string) string {
@@ -92,7 +95,7 @@ func LoadSessionCache(path string) (SessionCache, error) {
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return c, fmt.Errorf("parse session cache: %w", err)
 	}
-	if c.Schema != "" && c.Schema != sessionsSchemaV1 {
+	if c.Schema != "" && c.Schema != sessionsSchemaV1 && c.Schema != legacySessionsSchemaV1 {
 		return c, fmt.Errorf("unsupported session cache schema %q", c.Schema)
 	}
 	c.Schema = sessionsSchemaV1
@@ -224,7 +227,7 @@ func FormatSuperadminWarning(s CachedSession, now time.Time) string {
 		hint = "id/<owner>.admin"
 	}
 	if ttl != "" {
-		return fmt.Sprintf("WARNING [BREAK-GLASS SUPERADMIN]: acting as %s on %s (%s). Switch to daily admin: haligward-lease auth login-sso --name %s", who, host, ttl, hint)
+		return fmt.Sprintf("WARNING [BREAK-GLASS SUPERADMIN]: acting as %s on %s (%s). Switch to daily admin: curator-lease auth login-sso --name %s", who, host, ttl, hint)
 	}
-	return fmt.Sprintf("WARNING [BREAK-GLASS SUPERADMIN]: acting as %s on %s. Switch to daily admin: haligward-lease auth login-sso --name %s", who, host, hint)
+	return fmt.Sprintf("WARNING [BREAK-GLASS SUPERADMIN]: acting as %s on %s. Switch to daily admin: curator-lease auth login-sso --name %s", who, host, hint)
 }

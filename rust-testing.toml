@@ -1,5 +1,5 @@
 schema_version = 1
 timeout_seconds = 600
 proof_dir = "lean"
-proof_source = "lean/HaligwardLeaseCore"
-proof_modules = ["HaligwardLeaseCore.Proofs", "HaligwardLeaseCore.CheckAxioms"]
+proof_source = "lean/CuratorLeaseCore"
+proof_modules = ["CuratorLeaseCore.Proofs", "CuratorLeaseCore.CheckAxioms"]

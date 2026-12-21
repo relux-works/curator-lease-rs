@@ -1,4 +1,4 @@
-module github.com/relux-works/haligward-lease
+module github.com/relux-works/curator-lease-rs
 
 go 1.25.5
 

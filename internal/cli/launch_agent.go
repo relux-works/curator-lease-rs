@@ -13,13 +13,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/relux-works/haligward-lease/internal/lease"
+	"github.com/relux-works/curator-lease-rs/internal/lease"
 )
 
 //go:embed launchagent.plist.tmpl
 var launchAgentTemplateFiles embed.FS
 
-const launchAgentLabel = "works.relux.haligward-lease"
+const launchAgentLabel = "works.relux.curator-lease"
 
 type launchAgentDefinition struct {
 	Label                     string
@@ -29,7 +29,7 @@ type launchAgentDefinition struct {
 }
 
 func launchAgentDefinitionForHome(home string) launchAgentDefinition {
-	binary := filepath.Join(home, "Library", "Application Support", "haligward-lease", "bin", "haligward-lease")
+	binary := filepath.Join(home, "Library", "Application Support", "curator-lease", "bin", "curator-lease")
 	return launchAgentDefinition{
 		Label:     launchAgentLabel,
 		Arguments: []string{binary, "serve"},

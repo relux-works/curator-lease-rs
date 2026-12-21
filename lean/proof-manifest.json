@@ -1,30 +1,30 @@
 {
   "schema_version": 2,
-  "project": "haligward-lease",
-  "core_crate": "crates/haligward-lease-core",
-  "llbc_stem": "haligward_lease_core",
-  "lean_module": "HaligwardLeaseCore",
-  "aeneas_namespace": "haligward_lease_core",
-  "aeneas_lean": "lean/HaligwardLeaseCore/HaligwardLeaseCore.lean",
-  "proofs_lean": "lean/HaligwardLeaseCore/Proofs.lean",
-  "check_axioms_lean": "lean/HaligwardLeaseCore/CheckAxioms.lean",
+  "project": "curator-lease-rs",
+  "core_crate": "crates/curator-lease-core",
+  "llbc_stem": "curator_lease_core",
+  "lean_module": "CuratorLeaseCore",
+  "aeneas_namespace": "curator_lease_core",
+  "aeneas_lean": "lean/CuratorLeaseCore/CuratorLeaseCore.lean",
+  "proofs_lean": "lean/CuratorLeaseCore/Proofs.lean",
+  "check_axioms_lean": "lean/CuratorLeaseCore/CheckAxioms.lean",
   "fspecs": [
     "FSPEC-001"
   ],
   "shell_crates": [
-    "haligward-lease-server",
-    "haligward-lease-wire",
-    "haligward-lease-authstub",
-    "haligward-lease-cli"
+    "curator-lease-server",
+    "curator-lease-wire",
+    "curator-lease-authstub",
+    "curator-lease-cli"
   ],
   "prebuild_bins_crates": [
-    "haligward-lease-cli"
+    "curator-lease-cli"
   ],
   "strict_fspec": true,
   "strict_shell_seam": true,
   "excluded_targets": [
     {
-      "package": "haligward-lease-conformance",
+      "package": "curator-lease-conformance",
       "reason": "non-shipped integration/oracle conformance harness"
     }
   ],
@@ -40,10 +40,10 @@
       "rule_id": "HL-FCORE-001",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "resource::grant_resource",
       "aeneas_def": "resource.grant_resource",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.fencing_strictly_monotonic",
+      "lean_theorem": "CuratorLeaseCore.Proofs.fencing_strictly_monotonic",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -51,10 +51,10 @@
       "rule_id": "HL-FCORE-002",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "resource::end_resource_lease",
       "aeneas_def": "resource.end_resource_lease",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.fencing_saturation_disables",
+      "lean_theorem": "CuratorLeaseCore.Proofs.fencing_saturation_disables",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -62,10 +62,10 @@
       "rule_id": "HL-FCORE-003",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "resource::enable_resource",
       "aeneas_def": "resource.enable_resource",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.fencing_saturation_disables",
+      "lean_theorem": "CuratorLeaseCore.Proofs.fencing_saturation_disables",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -73,10 +73,10 @@
       "rule_id": "HL-FCORE-004",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "resource::disable_if_saturated",
       "aeneas_def": "resource.disable_if_saturated",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.disable_if_saturated_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.disable_if_saturated_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -84,10 +84,10 @@
       "rule_id": "HL-FCORE-005",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "resource::disable_resource",
       "aeneas_def": "resource.disable_resource",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.manual_single_active_lease_exclusion",
+      "lean_theorem": "CuratorLeaseCore.Proofs.manual_single_active_lease_exclusion",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -95,18 +95,18 @@
       "rule_id": "HL-FCORE-006",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::evaluate_acquire_policy",
       "aeneas_def": "policy.evaluate_acquire_policy",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.command_pool_fail_closed",
+      "lean_theorem": "CuratorLeaseCore.Proofs.command_pool_fail_closed",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": [
         {
           "conf_key": "CONF-004",
-          "test_crate": "haligward-lease-core-tests",
+          "test_crate": "curator-lease-core-tests",
           "target_kind": "lib",
-          "target_name": "haligward_lease_core_tests",
+          "target_name": "curator_lease_core_tests",
           "test_symbol": "tests::command_pool_always_refuses_adapter_required"
         }
       ]
@@ -115,10 +115,10 @@
       "rule_id": "HL-FCORE-007",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "resource::recover_resource",
       "aeneas_def": "resource.recover_resource",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.command_pool_fail_closed",
+      "lean_theorem": "CuratorLeaseCore.Proofs.command_pool_fail_closed",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -126,36 +126,36 @@
       "rule_id": "HL-FCORE-008",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::step_lease",
       "aeneas_def": "lease_fsm.step_lease",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.terminal_states_irreversible",
+      "lean_theorem": "CuratorLeaseCore.Proofs.terminal_states_irreversible",
       "check_axioms_gated": true,
       "binding_kind": "model_only",
-      "seam_test_crate": "haligward-lease-server",
+      "seam_test_crate": "curator-lease-server",
       "seam_test_symbol": "seam_step_lease_matches_live_server_transitions"
     },
     {
       "rule_id": "HL-FCORE-009",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::step_request",
       "aeneas_def": "lease_fsm.step_request",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.terminal_states_irreversible",
+      "lean_theorem": "CuratorLeaseCore.Proofs.terminal_states_irreversible",
       "check_axioms_gated": true,
       "binding_kind": "model_only",
-      "seam_test_crate": "haligward-lease-server",
+      "seam_test_crate": "curator-lease-server",
       "seam_test_symbol": "seam_step_request_matches_live_server_transitions"
     },
     {
       "rule_id": "HL-FCORE-010",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::is_deadline_reached",
       "aeneas_def": "lease_fsm.is_deadline_reached",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
+      "lean_theorem": "CuratorLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -163,10 +163,10 @@
       "rule_id": "HL-FCORE-011",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::can_promote_waiter",
       "aeneas_def": "lease_fsm.can_promote_waiter",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
+      "lean_theorem": "CuratorLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -174,10 +174,10 @@
       "rule_id": "HL-FCORE-012",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::evaluate_renew",
       "aeneas_def": "lease_fsm.evaluate_renew",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.renewal_bounded_by_caps",
+      "lean_theorem": "CuratorLeaseCore.Proofs.renewal_bounded_by_caps",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -185,10 +185,10 @@
       "rule_id": "HL-FCORE-013",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::evaluate_cancel_with_outcome",
       "aeneas_def": "lease_fsm.evaluate_cancel_with_outcome",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.cancel_vs_grant_mutual_exclusion",
+      "lean_theorem": "CuratorLeaseCore.Proofs.cancel_vs_grant_mutual_exclusion",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -196,10 +196,10 @@
       "rule_id": "HL-FCORE-014",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::validate_pool_policy",
       "aeneas_def": "policy.validate_pool_policy",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.pool_policy_bounds_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.pool_policy_bounds_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -207,10 +207,10 @@
       "rule_id": "HL-FCORE-015",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::check_acquire_wait_strict",
       "aeneas_def": "policy.check_acquire_wait_strict",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -218,16 +218,16 @@
       "rule_id": "HL-FCORE-016",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::waiter_outranks",
       "aeneas_def": "policy.waiter_outranks",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.waiter_outranks_strict_order",
+      "lean_theorem": "CuratorLeaseCore.Proofs.waiter_outranks_strict_order",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": [
         {
           "conf_key": "CONF-004",
-          "test_crate": "haligward-lease-server",
+          "test_crate": "curator-lease-server",
           "test_symbol": "seam_waiter_outranks_matches_sqlite_promotion_order"
         }
       ]
@@ -236,10 +236,10 @@
       "rule_id": "HL-FCORE-017",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::evaluate_acquire_policy",
       "aeneas_def": "policy.evaluate_acquire_policy",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.queue_sequence_exhaustion_fail_closed",
+      "lean_theorem": "CuratorLeaseCore.Proofs.queue_sequence_exhaustion_fail_closed",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -247,10 +247,10 @@
       "rule_id": "HL-FCORE-018",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac",
       "aeneas_def": "rbac.evaluate_rbac",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
+      "lean_theorem": "CuratorLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -258,10 +258,10 @@
       "rule_id": "HL-FCORE-019",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac",
       "aeneas_def": "rbac.evaluate_rbac",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.rbac_admin_tier_isolation",
+      "lean_theorem": "CuratorLeaseCore.Proofs.rbac_admin_tier_isolation",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -269,10 +269,10 @@
       "rule_id": "HL-FCORE-020",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac_revoke_checked",
       "aeneas_def": "rbac.evaluate_rbac_revoke_checked",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.last_global_admin_self_lockout_guard",
+      "lean_theorem": "CuratorLeaseCore.Proofs.last_global_admin_self_lockout_guard",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -280,10 +280,10 @@
       "rule_id": "HL-FCORE-021",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::check_acquire_duration",
       "aeneas_def": "policy.check_acquire_duration",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -291,10 +291,10 @@
       "rule_id": "HL-FCORE-022",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::evaluate_release",
       "aeneas_def": "lease_fsm.evaluate_release",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.release_evict_and_renew_input_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.release_evict_and_renew_input_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -302,10 +302,10 @@
       "rule_id": "HL-FCORE-023",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::evaluate_evict",
       "aeneas_def": "lease_fsm.evaluate_evict",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.release_evict_and_renew_input_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.release_evict_and_renew_input_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -313,10 +313,10 @@
       "rule_id": "HL-FCORE-024",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::check_renew_duration_positive",
       "aeneas_def": "lease_fsm.check_renew_duration_positive",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.release_evict_and_renew_input_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.release_evict_and_renew_input_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -324,10 +324,10 @@
       "rule_id": "HL-FCORE-025",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::parse_max_active_cap",
       "aeneas_def": "types.parse_max_active_cap",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.parse_max_active_cap_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.parse_max_active_cap_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -335,10 +335,10 @@
       "rule_id": "HL-FCORE-026",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::parse_max_active_patch",
       "aeneas_def": "types.parse_max_active_patch",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.parse_max_active_patch_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.parse_max_active_patch_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -346,10 +346,10 @@
       "rule_id": "HL-FCORE-055",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::PositiveI64::parse",
       "aeneas_def": "types.PositiveI64.parse",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.PositiveI64_parse_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.PositiveI64_parse_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -357,10 +357,10 @@
       "rule_id": "HL-FCORE-027",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::PositiveI64::value",
       "aeneas_def": "types.PositiveI64.value",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.PositiveI64_parse_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.PositiveI64_parse_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -368,10 +368,10 @@
       "rule_id": "HL-FCORE-028",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::can_grant_direct_acquire",
       "aeneas_def": "policy.can_grant_direct_acquire",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -379,10 +379,10 @@
       "rule_id": "HL-FCORE-029",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::can_promote_class_head",
       "aeneas_def": "policy.can_promote_class_head",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -390,10 +390,10 @@
       "rule_id": "HL-FCORE-030",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::is_deadline_or_boot_reached",
       "aeneas_def": "lease_fsm.is_deadline_or_boot_reached",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
+      "lean_theorem": "CuratorLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -401,16 +401,16 @@
       "rule_id": "HL-FCORE-031",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::valid_tag_bytes",
       "aeneas_def": "scope.valid_tag_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.scope_validators_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": [
         {
           "conf_key": "CONF-004",
-          "test_crate": "haligward-lease-wire",
+          "test_crate": "curator-lease-wire",
           "test_symbol": "grammars_match_spec001"
         }
       ]
@@ -419,10 +419,10 @@
       "rule_id": "HL-FCORE-032",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::valid_short_id_bytes",
       "aeneas_def": "scope.valid_short_id_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.scope_validators_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -430,10 +430,10 @@
       "rule_id": "HL-FCORE-033",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::valid_subject_bytes",
       "aeneas_def": "scope.valid_subject_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.scope_validators_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -441,10 +441,10 @@
       "rule_id": "HL-FCORE-034",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::validate_scope_bytes",
       "aeneas_def": "scope.validate_scope_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.scope_validators_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -452,10 +452,10 @@
       "rule_id": "HL-FCORE-035",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::validate_subject_pattern_bytes",
       "aeneas_def": "scope.validate_subject_pattern_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.scope_validators_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -463,10 +463,10 @@
       "rule_id": "HL-FCORE-036",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::scope_matches_bytes",
       "aeneas_def": "scope.scope_matches_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.scope_matches_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.scope_matches_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -474,10 +474,10 @@
       "rule_id": "HL-FCORE-037",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::subject_matches_bytes",
       "aeneas_def": "scope.subject_matches_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.subject_matches_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.subject_matches_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -485,10 +485,10 @@
       "rule_id": "HL-FCORE-038",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::effective_role_step",
       "aeneas_def": "scope.effective_role_step",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -496,10 +496,10 @@
       "rule_id": "HL-FCORE-039",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::translate_seallink_level_code",
       "aeneas_def": "scope.translate_seallink_level_code",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -507,10 +507,10 @@
       "rule_id": "HL-FCORE-040",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::check_claim_times",
       "aeneas_def": "scope.check_claim_times",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.claim_times_skew_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.claim_times_skew_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -518,10 +518,10 @@
       "rule_id": "HL-FCORE-041",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::NonNegativeI64::parse",
       "aeneas_def": "types.NonNegativeI64.parse",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.NonNegativeI64_parse_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.NonNegativeI64_parse_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -529,10 +529,10 @@
       "rule_id": "HL-FCORE-042",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::FencingToken::parse",
       "aeneas_def": "types.FencingToken.parse",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.FencingToken_parse_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.FencingToken_parse_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -540,10 +540,10 @@
       "rule_id": "HL-FCORE-043",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::LeaseFencingToken::parse",
       "aeneas_def": "types.LeaseFencingToken.parse",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.LeaseFencingToken_parse_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.LeaseFencingToken_parse_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -551,10 +551,10 @@
       "rule_id": "HL-FCORE-044",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::parse_wait_spec",
       "aeneas_def": "types.parse_wait_spec",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.parse_wait_spec_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.parse_wait_spec_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -562,10 +562,10 @@
       "rule_id": "HL-FCORE-045",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac",
       "aeneas_def": "rbac.evaluate_rbac",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.evaluate_rbac_refines_spec",
+      "lean_theorem": "CuratorLeaseCore.Proofs.evaluate_rbac_refines_spec",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -573,10 +573,10 @@
       "rule_id": "HL-FCORE-046",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::evaluate_acquire_policy",
       "aeneas_def": "policy.evaluate_acquire_policy",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.evaluate_acquire_policy_refines_spec",
+      "lean_theorem": "CuratorLeaseCore.Proofs.evaluate_acquire_policy_refines_spec",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -584,23 +584,23 @@
       "rule_id": "HL-FCORE-047",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::step_lease",
       "aeneas_def": "lease_fsm.step_lease",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.coupled_fsm_refines_spec",
+      "lean_theorem": "CuratorLeaseCore.Proofs.coupled_fsm_refines_spec",
       "check_axioms_gated": true,
       "binding_kind": "model_only",
-      "seam_test_crate": "haligward-lease-server",
+      "seam_test_crate": "curator-lease-server",
       "seam_test_symbol": "seam_coupled_fsm_matches_live_server_transitions"
     },
     {
       "rule_id": "HL-FCORE-048",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::evaluate_acquire_policy",
       "aeneas_def": "policy.evaluate_acquire_policy",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.acquire_policy_precedence_and_overlap_witnesses",
+      "lean_theorem": "CuratorLeaseCore.Proofs.acquire_policy_precedence_and_overlap_witnesses",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -608,10 +608,10 @@
       "rule_id": "HL-FCORE-049",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::evaluate_evict",
       "aeneas_def": "lease_fsm.evaluate_evict",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.eviction_prevents_renewal",
+      "lean_theorem": "CuratorLeaseCore.Proofs.eviction_prevents_renewal",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -619,10 +619,10 @@
       "rule_id": "HL-FCORE-050",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac",
       "aeneas_def": "rbac.evaluate_rbac",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.watcher_mutation_isolation",
+      "lean_theorem": "CuratorLeaseCore.Proofs.watcher_mutation_isolation",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -630,10 +630,10 @@
       "rule_id": "HL-FCORE-051",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::validate_scope_bytes",
       "aeneas_def": "scope.validate_scope_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.pattern_bounds",
+      "lean_theorem": "CuratorLeaseCore.Proofs.pattern_bounds",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -641,10 +641,10 @@
       "rule_id": "HL-FCORE-052",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::scope_matches_bytes",
       "aeneas_def": "scope.scope_matches_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.prefix_boundary",
+      "lean_theorem": "CuratorLeaseCore.Proofs.prefix_boundary",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -652,10 +652,10 @@
       "rule_id": "HL-FCORE-053",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::NonNegativeI64::value",
       "aeneas_def": "types.NonNegativeI64.value",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.NonNegativeI64_parse_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.NonNegativeI64_parse_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -663,10 +663,10 @@
       "rule_id": "HL-FCORE-054",
       "spec_key": "FSPEC-001",
       "spec_rev_id": "rev_xuhiknsnnghwvb5uo2i7xc35o4",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "types::FencingToken::value",
       "aeneas_def": "types.FencingToken.value",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.FencingToken_parse_iff",
+      "lean_theorem": "CuratorLeaseCore.Proofs.FencingToken_parse_iff",
       "check_axioms_gated": true,
       "binding_kind": "direct_call"
     },
@@ -674,15 +674,15 @@
       "rule_id": "HL-CORE-003",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::validate_pool_policy",
       "aeneas_def": "policy.validate_pool_policy",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.pool_policy_bounds_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.pool_policy_bounds_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_02_pool_lifecycle_policy_and_class_priority"
       }
     },
@@ -690,21 +690,21 @@
       "rule_id": "HL-CORE-004",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::waiter_outranks",
       "aeneas_def": "policy.waiter_outranks",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.waiter_outranks_strict_order",
+      "lean_theorem": "CuratorLeaseCore.Proofs.waiter_outranks_strict_order",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": [
         {
           "conf_key": "CONF-001",
-          "test_crate": "haligward-lease-conformance",
+          "test_crate": "curator-lease-conformance",
           "test_symbol": "c1_02_pool_lifecycle_policy_and_class_priority"
         },
         {
           "conf_key": "CONF-004",
-          "test_crate": "haligward-lease-server",
+          "test_crate": "curator-lease-server",
           "test_symbol": "seam_waiter_outranks_matches_sqlite_promotion_order"
         }
       ]
@@ -713,15 +713,15 @@
       "rule_id": "HL-CORE-005",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::evaluate_renew",
       "aeneas_def": "lease_fsm.evaluate_renew",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.renewal_bounded_by_caps",
+      "lean_theorem": "CuratorLeaseCore.Proofs.renewal_bounded_by_caps",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_03_renewal_caps_expiry_and_invalid_durations"
       }
     },
@@ -729,15 +729,15 @@
       "rule_id": "HL-CORE-006",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::is_deadline_reached",
       "aeneas_def": "lease_fsm.is_deadline_reached",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
+      "lean_theorem": "CuratorLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_07_restart_reboot_replay_and_cancellation"
       }
     },
@@ -745,15 +745,15 @@
       "rule_id": "HL-CORE-010",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::evaluate_acquire_policy",
       "aeneas_def": "policy.evaluate_acquire_policy",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.queue_sequence_exhaustion_fail_closed",
+      "lean_theorem": "CuratorLeaseCore.Proofs.queue_sequence_exhaustion_fail_closed",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-server",
+        "test_crate": "curator-lease-server",
         "test_symbol": "fencing_saturation_and_resource_transitions"
       }
     },
@@ -761,15 +761,15 @@
       "rule_id": "HL-FSM-001",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "resource::grant_resource",
       "aeneas_def": "resource.grant_resource",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.manual_single_active_lease_exclusion",
+      "lean_theorem": "CuratorLeaseCore.Proofs.manual_single_active_lease_exclusion",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_02_pool_lifecycle_policy_and_class_priority"
       }
     },
@@ -777,17 +777,17 @@
       "rule_id": "HL-FSM-002",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::step_request",
       "aeneas_def": "lease_fsm.step_request",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.terminal_states_irreversible",
+      "lean_theorem": "CuratorLeaseCore.Proofs.terminal_states_irreversible",
       "check_axioms_gated": true,
       "binding_kind": "model_only",
-      "seam_test_crate": "haligward-lease-server",
+      "seam_test_crate": "curator-lease-server",
       "seam_test_symbol": "seam_step_request_matches_live_server_transitions",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_07_restart_reboot_replay_and_cancellation"
       }
     },
@@ -795,17 +795,17 @@
       "rule_id": "HL-FSM-003",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::step_lease",
       "aeneas_def": "lease_fsm.step_lease",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.terminal_states_irreversible",
+      "lean_theorem": "CuratorLeaseCore.Proofs.terminal_states_irreversible",
       "check_axioms_gated": true,
       "binding_kind": "model_only",
-      "seam_test_crate": "haligward-lease-server",
+      "seam_test_crate": "curator-lease-server",
       "seam_test_symbol": "seam_step_lease_matches_live_server_transitions",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_04_evict_reclaims_promotes_and_replays_terminal_snapshots"
       }
     },
@@ -813,15 +813,15 @@
       "rule_id": "HL-FSM-004",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "lease_fsm::evaluate_cancel_with_outcome",
       "aeneas_def": "lease_fsm.evaluate_cancel_with_outcome",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.cancel_vs_grant_mutual_exclusion",
+      "lean_theorem": "CuratorLeaseCore.Proofs.cancel_vs_grant_mutual_exclusion",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_07_restart_reboot_replay_and_cancellation"
       }
     },
@@ -829,15 +829,15 @@
       "rule_id": "HL-FSM-005",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "resource::recover_resource",
       "aeneas_def": "resource.recover_resource",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.command_pool_fail_closed",
+      "lean_theorem": "CuratorLeaseCore.Proofs.command_pool_fail_closed",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_02_pool_lifecycle_policy_and_class_priority"
       }
     },
@@ -845,15 +845,15 @@
       "rule_id": "HL-FSM-006",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "policy::evaluate_acquire_policy",
       "aeneas_def": "policy.evaluate_acquire_policy",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.command_pool_fail_closed",
+      "lean_theorem": "CuratorLeaseCore.Proofs.command_pool_fail_closed",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-001",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c1_02_pool_lifecycle_policy_and_class_priority"
       }
     },
@@ -861,15 +861,15 @@
       "rule_id": "HL-RBAC-001",
       "spec_key": "SPEC-002",
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac",
       "aeneas_def": "rbac.evaluate_rbac",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.rbac_admin_tier_isolation",
+      "lean_theorem": "CuratorLeaseCore.Proofs.rbac_admin_tier_isolation",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-002",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c2_04_role_matrix_admin_consumer_watcher"
       }
     },
@@ -877,21 +877,21 @@
       "rule_id": "HL-RBAC-002",
       "spec_key": "SPEC-002",
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "scope::scope_matches_bytes",
       "aeneas_def": "scope.scope_matches_bytes",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
+      "lean_theorem": "CuratorLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": [
         {
           "conf_key": "CONF-002",
-          "test_crate": "haligward-lease-authstub",
+          "test_crate": "curator-lease-authstub",
           "test_symbol": "c2_04_scope_matches"
         },
         {
           "conf_key": "CONF-002",
-          "test_crate": "haligward-lease-conformance",
+          "test_crate": "curator-lease-conformance",
           "test_symbol": "c2_05_scope_matching_role_profiles_and_default_deny"
         }
       ]
@@ -900,15 +900,15 @@
       "rule_id": "HL-RBAC-003",
       "spec_key": "SPEC-002",
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac",
       "aeneas_def": "rbac.evaluate_rbac",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
+      "lean_theorem": "CuratorLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-002",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c2_06_consumer_ownership_isolation"
       }
     },
@@ -916,15 +916,15 @@
       "rule_id": "HL-RBAC-004",
       "spec_key": "SPEC-002",
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac_revoke_checked",
       "aeneas_def": "rbac.evaluate_rbac_revoke_checked",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.last_global_admin_self_lockout_guard",
+      "lean_theorem": "CuratorLeaseCore.Proofs.last_global_admin_self_lockout_guard",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-002",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c2_07_bootstrap_rbac_management_and_last_admin_guard"
       }
     },
@@ -932,15 +932,15 @@
       "rule_id": "HL-RBAC-006",
       "spec_key": "SPEC-002",
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac",
       "aeneas_def": "rbac.evaluate_rbac",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
+      "lean_theorem": "CuratorLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": {
         "conf_key": "CONF-002",
-        "test_crate": "haligward-lease-conformance",
+        "test_crate": "curator-lease-conformance",
         "test_symbol": "c2_05_scope_matching_role_profiles_and_default_deny"
       }
     },
@@ -948,21 +948,21 @@
       "rule_id": "HL-SSO-005",
       "spec_key": "SPEC-003",
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
-      "rust_crate": "haligward-lease-core",
+      "rust_crate": "curator-lease-core",
       "rust_symbol": "rbac::evaluate_rbac",
       "aeneas_def": "rbac.evaluate_rbac",
-      "lean_theorem": "HaligwardLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
+      "lean_theorem": "CuratorLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
       "check_axioms_gated": true,
       "binding_kind": "direct_call",
       "companion_conformance": [
         {
           "conf_key": "CONF-003",
-          "test_crate": "haligward-lease-conformance",
+          "test_crate": "curator-lease-conformance",
           "test_symbol": "c3_03_guest_disabled_escalation_and_scope_mapping"
         },
         {
           "conf_key": "CONF-003",
-          "test_crate": "haligward-lease-server",
+          "test_crate": "curator-lease-server",
           "test_symbol": "fresh_process_seallink_sdk_registry_https_connector_does_not_panic"
         }
       ]
@@ -975,7 +975,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "os",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c4_06_compat_binaries_and_env_precedence"
     },
     {
@@ -984,7 +984,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "os",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-cli",
+      "test_crate": "curator-lease-cli",
       "test_symbol": "state_directory_migration_is_ordered"
     },
     {
@@ -993,7 +993,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "http",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "webhook_signature_is_go_compatible"
     },
     {
@@ -1002,7 +1002,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "os",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "sanctuary_path_resolution_child"
     },
     {
@@ -1011,7 +1011,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c1_01_legacy_schemas_migrate_to_v4_through_live_daemon"
     },
     {
@@ -1020,7 +1020,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "os",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c1_08_privacy_permissions_and_clean_close"
     },
     {
@@ -1029,7 +1029,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c1_04_evict_reclaims_promotes_and_replays_terminal_snapshots"
     },
     {
@@ -1038,7 +1038,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c1_07_restart_reboot_replay_and_cancellation"
     },
     {
@@ -1047,7 +1047,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "audit_exact_causal_rows_and_pagination"
     },
     {
@@ -1056,7 +1056,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c1_05_eviction_hooks_deliver_and_fail_closed"
     },
     {
@@ -1065,7 +1065,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c1_05_eviction_hooks_deliver_and_fail_closed"
     },
     {
@@ -1074,7 +1074,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "http",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "dispatcher_bounds_deduplicates_and_joins_shutdown"
     },
     {
@@ -1083,7 +1083,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "http",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "eviction_webhook_retry_signature_sanctuary_and_callback"
     },
     {
@@ -1092,7 +1092,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "eviction_result_allowlist_and_clock_fallback"
     },
     {
@@ -1101,7 +1101,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "os",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c1_08_privacy_permissions_and_clean_close"
     },
     {
@@ -1110,7 +1110,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "http",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "tls13_loopback_handshake_and_tls12_refusal"
     },
     {
@@ -1119,7 +1119,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "http",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c1_06_dual_transport_rest_limits_and_disconnects"
     },
     {
@@ -1128,7 +1128,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "io",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c4_06_wire_cli_http_oracle_rust_vs_go"
     },
     {
@@ -1137,7 +1137,7 @@
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
       "boundary_reason": "io",
       "conf_key": "CONF-001",
-      "test_crate": "haligward-lease-cli",
+      "test_crate": "curator-lease-cli",
       "test_symbol": "process_sigint_and_sigterm_emit_json_exit_130"
     },
     {
@@ -1146,7 +1146,7 @@
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
       "boundary_reason": "io",
       "conf_key": "CONF-002",
-      "test_crate": "haligward-lease-authstub",
+      "test_crate": "curator-lease-authstub",
       "test_symbol": "c2_01_field_validators"
     },
     {
@@ -1155,7 +1155,7 @@
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
       "boundary_reason": "io",
       "conf_key": "CONF-002",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c2_01_jws_algorithms_and_refusals_over_live_transports"
     },
     {
@@ -1164,7 +1164,7 @@
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
       "boundary_reason": "io",
       "conf_key": "CONF-002",
-      "test_crate": "haligward-lease-authstub",
+      "test_crate": "curator-lease-authstub",
       "test_symbol": "c2_02_verifier_copies_keys"
     },
     {
@@ -1173,7 +1173,7 @@
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
       "boundary_reason": "io",
       "conf_key": "CONF-002",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c2_02_rotation_cli_token_roundtrip_and_key_file_refusals"
     },
     {
@@ -1182,7 +1182,7 @@
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
       "boundary_reason": "http",
       "conf_key": "CONF-002",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c2_03_bearer_binding_and_unix_modes"
     },
     {
@@ -1191,7 +1191,7 @@
       "spec_rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
       "boundary_reason": "http",
       "conf_key": "CONF-002",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c2_04_role_matrix_admin_consumer_watcher"
     },
     {
@@ -1200,7 +1200,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "os",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c3_01_provider_isolation_actor_binding_and_startup_refusals"
     },
     {
@@ -1209,7 +1209,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "http",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c3_01_provider_isolation_actor_binding_and_startup_refusals"
     },
     {
@@ -1218,7 +1218,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "http",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c3_02_sessions_me_expiry_and_logout"
     },
     {
@@ -1227,7 +1227,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "http",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "real_sdk_daemon_auth_rbac_invites_audit_and_restart"
     },
     {
@@ -1236,7 +1236,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "http",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c3_04_discovery_approval_and_invite_lifecycle"
     },
     {
@@ -1245,7 +1245,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "http",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "all_sso_and_role_routes_and_aliases"
     },
     {
@@ -1254,7 +1254,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "os",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c3_05_cli_login_cache_warning_reuse_and_logout"
     },
     {
@@ -1263,7 +1263,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "io",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-cli",
+      "test_crate": "curator-lease-cli",
       "test_symbol": "warnings_have_ttl_and_daily_admin_guidance"
     },
     {
@@ -1272,7 +1272,7 @@
       "spec_rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
       "boundary_reason": "os",
       "conf_key": "CONF-003",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c3_06_launch_agent_dry_run_guards_and_status_contract"
     },
     {
@@ -1281,7 +1281,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "os",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-cli",
+      "test_crate": "curator-lease-cli",
       "test_symbol": "public_crate_artifacts_exclude_private_review_markers_and_core_dependency"
     },
     {
@@ -1290,7 +1290,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "os",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c4_01_hl_rust_002_core_purity_no_std_no_deps_no_debug_methods"
     },
     {
@@ -1299,7 +1299,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "os",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c4_02_hl_rust_003_aeneas_extracted_lean_hygiene"
     },
     {
@@ -1308,7 +1308,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "os",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c4_03_hl_rust_004_proof_modules_coverage_and_loc_budget"
     },
     {
@@ -1317,7 +1317,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "os",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c4_04_hl_rust_005_check_axioms_allowlist_and_completeness"
     },
     {
@@ -1326,7 +1326,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "io",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-wire",
+      "test_crate": "curator-lease-wire",
       "test_symbol": "core_error_as_str_exhaustive_wire_bijection"
     },
     {
@@ -1335,7 +1335,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "all_transport_store_and_sso_work_runs_off_tokio_worker"
     },
     {
@@ -1344,7 +1344,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "http",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-server",
+      "test_crate": "curator-lease-server",
       "test_symbol": "go_state_cutover_scope_parity_and_readonly_no_rewrite"
     },
     {
@@ -1353,7 +1353,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "os",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c4_06_compat_binaries_and_env_precedence"
     },
     {
@@ -1362,7 +1362,7 @@
       "spec_rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
       "boundary_reason": "sqlite",
       "conf_key": "CONF-004",
-      "test_crate": "haligward-lease-conformance",
+      "test_crate": "curator-lease-conformance",
       "test_symbol": "c4_06_bidirectional_sqlite_v4_interop"
     }
   ],
@@ -1371,10 +1371,10 @@
       "rule_id": "HL-NET-005",
       "spec_key": "SPEC-001",
       "spec_rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "reason": "Pure strict-JSON validator (<= 65,536 B, UTF-8, unique object keys, strict integers, zero unknown fields) lives in haligward-lease-wire over byte slices/allocations rather than #![no_std] haligward-lease-core; structural candidate for future Lean extraction.",
-      "current_location": "crates/haligward-lease-wire/src/strict_json.rs",
+      "reason": "Pure strict-JSON validator (<= 65,536 B, UTF-8, unique object keys, strict integers, zero unknown fields) lives in curator-lease-wire over byte slices/allocations rather than #![no_std] curator-lease-core; structural candidate for future Lean extraction.",
+      "current_location": "crates/curator-lease-wire/src/strict_json.rs",
       "mitigation_conf_key": "CONF-001",
-      "mitigation_test_crate": "haligward-lease-wire",
+      "mitigation_test_crate": "curator-lease-wire",
       "mitigation_test_symbol": "strict_json_rejects_dups_surrogates_oversize_and_floats"
     }
   ]

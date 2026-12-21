@@ -90,7 +90,7 @@ func resolveSSOURL(baseURL string) string {
 	if u := strings.TrimSpace(baseURL); u != "" {
 		return strings.TrimRight(u, "/")
 	}
-	if u := firstNonEmptyEnv("HALIGWARD_LEASE_URL", "ARCHON_LEASE_URL", "SWARMA_LEASE_URL"); u != "" {
+	if u := firstNonEmptyEnv("CURATOR_LEASE_URL", "HALIGWARD_LEASE_URL", "ARCHON_LEASE_URL", "SWARMA_LEASE_URL"); u != "" {
 		return strings.TrimRight(u, "/")
 	}
 	return "http://" + defaultServiceListen
@@ -165,7 +165,7 @@ func runSealLinkLogin(ctx context.Context, baseURL string, o ssoLoginOptions) (s
 	}
 	bin := strings.TrimSpace(o.bin)
 	if bin == "" {
-		bin = firstNonEmptyEnv("HALIGWARD_LEASE_SEALLINK_BIN", "SEALLINK_SSO_BIN")
+		bin = firstNonEmptyEnv("CURATOR_LEASE_SEALLINK_BIN", "HALIGWARD_LEASE_SEALLINK_BIN", "SEALLINK_SSO_BIN")
 	}
 	if bin == "" {
 		bin = "seallink-sso"
@@ -208,7 +208,7 @@ func runSealLinkLogin(ctx context.Context, baseURL string, o ssoLoginOptions) (s
 
 func runAuthCommand(args []string, baseURL, explicitToken string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		_, _ = fmt.Fprintln(stderr, "usage: haligward-lease auth <login-sso|status|logout|redeem-invite> [flags]")
+		_, _ = fmt.Fprintln(stderr, "usage: curator-lease auth <login-sso|status|logout|redeem-invite> [flags]")
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -344,7 +344,7 @@ func runAuthStatus(ctx context.Context, args []string, baseURL, explicitToken st
 		if flags.bools["--json"] {
 			_ = json.NewEncoder(stdout).Encode(map[string]any{"authenticated": false, "url": baseURL})
 		} else {
-			_, _ = fmt.Fprintf(stdout, "not authenticated on %s (run: haligward-lease auth login-sso --name <id/...>)\n", baseURL)
+			_, _ = fmt.Fprintf(stdout, "not authenticated on %s (run: curator-lease auth login-sso --name <id/...>)\n", baseURL)
 		}
 		return 6
 	}
@@ -461,7 +461,7 @@ func runAuthRedeemInvite(ctx context.Context, args []string, baseURL, explicitTo
 		return 1
 	}
 	if tok == "" {
-		_, _ = fmt.Fprintln(stderr, "auth redeem-invite: session bearer required; run haligward-lease auth login-sso first")
+		_, _ = fmt.Fprintln(stderr, "auth redeem-invite: session bearer required; run curator-lease auth login-sso first")
 		return 6
 	}
 	hc := newSSOHTTPClient(baseURL, tok)

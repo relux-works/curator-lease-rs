@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/relux-works/haligward-lease/internal/lease"
-	"github.com/relux-works/haligward-lease/internal/sqlite"
+	"github.com/relux-works/curator-lease-rs/internal/lease"
+	"github.com/relux-works/curator-lease-rs/internal/sqlite"
 )
 
 type result struct {
@@ -994,8 +994,27 @@ func TestClassResourceAndQueueCommandsUseAllowlistedNativeFields(t *testing.T) {
 	}
 }
 
+func TestVersionFlag(t *testing.T) {
+	for _, flag := range []string{"--version", "-V"} {
+		var stdout, stderr bytes.Buffer
+		if code := Run([]string{flag}, &stdout, &stderr); code != 0 {
+			t.Fatalf("%s exit=%d stderr=%q", flag, code, stderr.String())
+		}
+		if got, want := stdout.String(), "curator-lease 0.1.0\n"; got != want {
+			t.Fatalf("%s stdout=%q want %q", flag, got, want)
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("%s unexpected stderr=%q", flag, stderr.String())
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := RunAtURL([]string{"--version", "--bogus"}, &stdout, &stderr, "http://127.0.0.1:1", ""); code != 2 {
+		t.Fatalf("--version --bogus exit=%d want 2", code)
+	}
+}
+
 func TestEnvironmentFallbackPrecedence(t *testing.T) {
-	keys := []string{"HALIGWARD_LEASE_URL", "ARCHON_LEASE_URL", "SWARMA_LEASE_URL"}
+	keys := []string{"CURATOR_LEASE_URL", "HALIGWARD_LEASE_URL", "ARCHON_LEASE_URL", "SWARMA_LEASE_URL"}
 	for _, key := range keys {
 		t.Setenv(key, "")
 	}
@@ -1004,10 +1023,11 @@ func TestEnvironmentFallbackPrecedence(t *testing.T) {
 		values map[string]string
 		want   string
 	}{
-		{"haligward", map[string]string{"HALIGWARD_LEASE_URL": "https://new.example"}, "https://new.example"},
+		{"curator", map[string]string{"CURATOR_LEASE_URL": "https://curator.example"}, "https://curator.example"},
+		{"haligward fallback", map[string]string{"HALIGWARD_LEASE_URL": "https://new.example"}, "https://new.example"},
 		{"archon fallback", map[string]string{"ARCHON_LEASE_URL": "https://old.example"}, "https://old.example"},
 		{"swarma fallback", map[string]string{"SWARMA_LEASE_URL": "https://legacy.example"}, "https://legacy.example"},
-		{"precedence", map[string]string{"HALIGWARD_LEASE_URL": " https://new.example ", "ARCHON_LEASE_URL": "https://old.example", "SWARMA_LEASE_URL": "https://legacy.example"}, "https://new.example"},
+		{"precedence", map[string]string{"CURATOR_LEASE_URL": " https://curator.example ", "HALIGWARD_LEASE_URL": "https://new.example", "ARCHON_LEASE_URL": "https://old.example", "SWARMA_LEASE_URL": "https://legacy.example"}, "https://curator.example"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1026,11 +1046,11 @@ func TestEnvironmentFallbackPrecedence(t *testing.T) {
 
 func TestCredentialEnvironmentFallbacks(t *testing.T) {
 	for _, suffix := range []string{"TOKEN", "BOOTSTRAP_ADMIN"} {
-		keys := []string{"HALIGWARD_LEASE_" + suffix, "ARCHON_LEASE_" + suffix, "SWARMA_LEASE_" + suffix}
+		keys := []string{"CURATOR_LEASE_" + suffix, "HALIGWARD_LEASE_" + suffix, "ARCHON_LEASE_" + suffix, "SWARMA_LEASE_" + suffix}
 		for _, key := range keys {
 			t.Setenv(key, "")
 		}
-		for i, want := range []string{"new", "old", "legacy"} {
+		for i, want := range []string{"curator", "new", "old", "legacy"} {
 			for _, key := range keys {
 				t.Setenv(key, "")
 			}
@@ -1042,11 +1062,11 @@ func TestCredentialEnvironmentFallbacks(t *testing.T) {
 		for _, key := range keys {
 			t.Setenv(key, "")
 		}
-		for i, val := range []string{"new", "old", "legacy"} {
+		for i, val := range []string{"curator", "new", "old", "legacy"} {
 			t.Setenv(keys[i], val)
 		}
-		if got := firstNonEmptyEnv(keys...); got != "new" {
-			t.Fatalf("%s precedence=%q want new", suffix, got)
+		if got := firstNonEmptyEnv(keys...); got != "curator" {
+			t.Fatalf("%s precedence=%q want curator", suffix, got)
 		}
 	}
 }
@@ -1062,10 +1082,11 @@ func TestExplicitTransportFlagsOverrideEnvironment(t *testing.T) {
 }
 
 func TestBootstrapAdminFlagAugmentsEnvironment(t *testing.T) {
-	for _, key := range []string{"HALIGWARD_LEASE_BOOTSTRAP_ADMIN", "ARCHON_LEASE_BOOTSTRAP_ADMIN", "SWARMA_LEASE_BOOTSTRAP_ADMIN"} {
+	for _, key := range []string{"CURATOR_LEASE_BOOTSTRAP_ADMIN", "HALIGWARD_LEASE_BOOTSTRAP_ADMIN", "ARCHON_LEASE_BOOTSTRAP_ADMIN", "SWARMA_LEASE_BOOTSTRAP_ADMIN"} {
 		t.Setenv(key, "")
 	}
-	t.Setenv("HALIGWARD_LEASE_BOOTSTRAP_ADMIN", "primary-admin")
+	t.Setenv("CURATOR_LEASE_BOOTSTRAP_ADMIN", "primary-admin")
+	t.Setenv("HALIGWARD_LEASE_BOOTSTRAP_ADMIN", "haligward-admin")
 	t.Setenv("ARCHON_LEASE_BOOTSTRAP_ADMIN", "legacy-admin")
 	config, err := parseServeConfig([]string{"--bootstrap-admin", "flag-admin"})
 	if err != nil {

@@ -523,6 +523,18 @@ func defaultSocketPath(home string) string {
 }
 
 func defaultStateDir(home string) string {
+	curatorDir := filepath.Join(home, ".curator")
+	curatorLeaseDir := filepath.Join(curatorDir, "lease")
+	if info, err := os.Lstat(curatorDir); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return curatorLeaseDir
+		}
+		if _, err := os.Lstat(curatorLeaseDir); !errors.Is(err, os.ErrNotExist) {
+			return curatorLeaseDir
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return curatorLeaseDir
+	}
 	haligwardDir := filepath.Join(home, ".haligward-lease")
 	if _, err := os.Lstat(haligwardDir); !errors.Is(err, os.ErrNotExist) {
 		return haligwardDir
@@ -535,7 +547,11 @@ func defaultStateDir(home string) string {
 	if _, err := os.Lstat(swarmaDir); !errors.Is(err, os.ErrNotExist) {
 		return swarmaDir
 	}
-	return haligwardDir
+	return curatorLeaseDir
+}
+
+func isCuratorLeaseDir(path string) bool {
+	return filepath.Base(path) == "lease" && filepath.Base(filepath.Dir(path)) == ".curator"
 }
 
 func socketPathCapacity() int {
@@ -573,8 +589,13 @@ func checkDirectoryComponents(path string, allowMissingLeaf bool) error {
 	for index, component := range components {
 		current = filepath.Join(current, component)
 		info, err := os.Lstat(current)
-		if errors.Is(err, os.ErrNotExist) && allowMissingLeaf && index == len(components)-1 {
-			return nil
+		if errors.Is(err, os.ErrNotExist) && allowMissingLeaf {
+			if index == len(components)-1 {
+				return nil
+			}
+			if index == len(components)-2 && component == ".curator" && components[len(components)-1] == "lease" {
+				return nil
+			}
 		}
 		if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 			return errUnsafePath
@@ -594,6 +615,27 @@ func homeForUID(uid int) (string, error) {
 func ensureStateDir(path string, uid uint32) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
+		if isCuratorLeaseDir(path) {
+			parent := filepath.Dir(path)
+			if _, pErr := os.Lstat(parent); errors.Is(pErr, os.ErrNotExist) {
+				if mkErr := os.Mkdir(parent, 0700); mkErr != nil && !errors.Is(mkErr, os.ErrExist) {
+					return errUnsafePath
+				}
+				pInfo, pStatErr := os.Lstat(parent)
+				if pStatErr != nil || pInfo.Mode()&os.ModeSymlink != 0 || !pInfo.IsDir() {
+					return errUnsafePath
+				}
+				pStat, ok := pInfo.Sys().(*syscall.Stat_t)
+				if !ok || pStat.Uid != uid {
+					return errUnsafePath
+				}
+				if pInfo.Mode().Perm()&0o022 != 0 {
+					return errBadMode
+				}
+			} else if pErr != nil {
+				return errUnsafePath
+			}
+		}
 		if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 			return errUnsafePath
 		}

@@ -32,7 +32,7 @@ func TestConformanceSPEC003CLISessionAndAuthFlow(t *testing.T) {
 				"auth": map[string]any{
 					"provider":         "seallink",
 					"seallink_enabled": true,
-					"service_id":       "haligward-lease.local",
+					"service_id":       "curator-lease.local",
 				},
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/auth/me":
@@ -77,7 +77,7 @@ func TestConformanceSPEC003CLISessionAndAuthFlow(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"provider":         "seallink",
 				"seallink_enabled": true,
-				"service_id":       "haligward-lease.local",
+				"service_id":       "curator-lease.local",
 				"network":          "regtest",
 				"caller_role":      "superadmin",
 				"identity_count":   2,
@@ -109,7 +109,7 @@ func TestConformanceSPEC003CLISessionAndAuthFlow(t *testing.T) {
 	}
 
 	sessionFile := filepath.Join(t.TempDir(), "sessions.json")
-	t.Setenv("HALIGWARD_LEASE_SESSION_FILE", sessionFile)
+	t.Setenv("CURATOR_LEASE_SESSION_FILE", sessionFile)
 
 	// 1. Break-glass superadmin login forwards --signer and --signer-bin, saves 0600 cache, warns on stderr.
 	var out, errBuf bytes.Buffer
@@ -133,7 +133,7 @@ func TestConformanceSPEC003CLISessionAndAuthFlow(t *testing.T) {
 		t.Fatalf("expected clean superadmin JSON on stdout, got %q (err=%v)", out.String(), err)
 	}
 	joined := strings.Join(capturedLoginArgs, " ")
-	for _, want := range []string{"--signer vaultward:owner/seallink-auth", "--signer-bin /usr/local/bin/vaultward-helper", "--service-id haligward-lease.local", "--print-token"} {
+	for _, want := range []string{"--signer vaultward:owner/seallink-auth", "--signer-bin /usr/local/bin/vaultward-helper", "--service-id curator-lease.local", "--print-token"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("seallink-sso login args %q missing %q", joined, want)
 		}
@@ -186,7 +186,7 @@ func TestConformanceSPEC003CLISessionAndAuthFlow(t *testing.T) {
 	}
 
 	// 6. Negative: unsafe 0644 session cache permissions fail closed.
-	if err := os.WriteFile(sessionFile, []byte(`{"schema":"haligward-lease-sessions/v1","sessions":{}}`), 0o644); err != nil {
+	if err := os.WriteFile(sessionFile, []byte(`{"schema":"curator-lease-sessions/v1","sessions":{}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(sessionFile, 0o644); err != nil {
@@ -214,7 +214,7 @@ func TestConformanceSPEC003ServiceLifecycle(t *testing.T) {
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	binPath := filepath.Join(binDir, "haligward-lease")
+	binPath := filepath.Join(binDir, "curator-lease")
 	if err := os.WriteFile(binPath, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestConformanceSPEC003ServiceLifecycle(t *testing.T) {
 		if r.URL.Path == "/healthz" {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"status": "ok", "ok": true,
-				"auth": map[string]any{"provider": "seallink", "seallink_enabled": true, "service_id": "haligward-lease.local"},
+				"auth": map[string]any{"provider": "seallink", "seallink_enabled": true, "service_id": "curator-lease.local"},
 			})
 			return
 		}
@@ -257,7 +257,7 @@ func TestConformanceSPEC003ServiceLifecycle(t *testing.T) {
 		"install", "--dry-run",
 		"--bin", binPath,
 		"--listen", "127.0.0.1:9110",
-		"--service-id", "haligward-lease.local",
+		"--service-id", "curator-lease.local",
 		"--bootstrap-superadmin", "id/owner",
 	}, "", "", &out, &errBuf, deps)
 	if rc != 0 {
@@ -265,11 +265,11 @@ func TestConformanceSPEC003ServiceLifecycle(t *testing.T) {
 	}
 	plist := out.String()
 	for _, want := range []string{
-		"<string>works.relux.haligward-lease</string>",
+		"<string>works.relux.curator-lease</string>",
 		"<key>LimitLoadToSessionType</key>\n\t<string>Aqua</string>",
 		"<string>127.0.0.1:9110</string>",
 		"<string>--seallink-service-id</string>",
-		"<string>haligward-lease.local</string>",
+		"<string>curator-lease.local</string>",
 		"<string>--seallink-bootstrap-superadmin</string>",
 		"<string>id/owner</string>",
 		"<string>--superadmin-ttl</string>",
@@ -295,7 +295,7 @@ func TestConformanceSPEC003ServiceLifecycle(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(repoDir, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	repoBin := filepath.Join(repoDir, "haligward-lease")
+	repoBin := filepath.Join(repoDir, "curator-lease")
 	if err := os.WriteFile(repoBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
