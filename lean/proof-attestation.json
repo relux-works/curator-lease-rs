@@ -7,7 +7,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_01_field_validators",
-          "package": "haligward-lease-authstub",
+          "package": "curator-lease-authstub",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -16,7 +16,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_02_verifier_copies_keys",
-          "package": "haligward-lease-authstub",
+          "package": "curator-lease-authstub",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -25,7 +25,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_04_scope_matches",
-          "package": "haligward-lease-authstub",
+          "package": "curator-lease-authstub",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -34,7 +34,7 @@
         "status": "passed",
         "test": {
           "full_path": "public_crate_artifacts_exclude_private_review_markers_and_core_dependency",
-          "package": "haligward-lease-cli",
+          "package": "curator-lease-cli",
           "target_kind": "test",
           "target_name": "adversarial_contract"
         }
@@ -43,7 +43,7 @@
         "status": "passed",
         "test": {
           "full_path": "state_directory_migration_is_ordered",
-          "package": "haligward-lease-cli",
+          "package": "curator-lease-cli",
           "target_kind": "test",
           "target_name": "cli_contract"
         }
@@ -52,7 +52,7 @@
         "status": "passed",
         "test": {
           "full_path": "warnings_have_ttl_and_daily_admin_guidance",
-          "package": "haligward-lease-cli",
+          "package": "curator-lease-cli",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -61,7 +61,7 @@
         "status": "passed",
         "test": {
           "full_path": "process_sigint_and_sigterm_emit_json_exit_130",
-          "package": "haligward-lease-cli",
+          "package": "curator-lease-cli",
           "target_kind": "test",
           "target_name": "transport_contract"
         }
@@ -70,7 +70,7 @@
         "status": "passed",
         "test": {
           "full_path": "c1_01_legacy_schemas_migrate_to_v4_through_live_daemon",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -79,7 +79,7 @@
         "status": "passed",
         "test": {
           "full_path": "c1_02_pool_lifecycle_policy_and_class_priority",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -88,7 +88,7 @@
         "status": "passed",
         "test": {
           "full_path": "c1_03_renewal_caps_expiry_and_invalid_durations",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -97,7 +97,7 @@
         "status": "passed",
         "test": {
           "full_path": "c1_04_evict_reclaims_promotes_and_replays_terminal_snapshots",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -106,7 +106,7 @@
         "status": "passed",
         "test": {
           "full_path": "c1_05_eviction_hooks_deliver_and_fail_closed",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -115,7 +115,7 @@
         "status": "passed",
         "test": {
           "full_path": "c1_06_dual_transport_rest_limits_and_disconnects",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -124,7 +124,7 @@
         "status": "passed",
         "test": {
           "full_path": "c1_07_restart_reboot_replay_and_cancellation",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -133,7 +133,7 @@
         "status": "passed",
         "test": {
           "full_path": "c1_08_privacy_permissions_and_clean_close",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -142,7 +142,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_01_jws_algorithms_and_refusals_over_live_transports",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -151,7 +151,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_02_rotation_cli_token_roundtrip_and_key_file_refusals",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -160,7 +160,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_03_bearer_binding_and_unix_modes",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -169,7 +169,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_04_role_matrix_admin_consumer_watcher",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -178,7 +178,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_05_scope_matching_role_profiles_and_default_deny",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -187,7 +187,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_06_consumer_ownership_isolation",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -196,7 +196,7 @@
         "status": "passed",
         "test": {
           "full_path": "c2_07_bootstrap_rbac_management_and_last_admin_guard",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -205,7 +205,7 @@
         "status": "passed",
         "test": {
           "full_path": "c3_01_provider_isolation_actor_binding_and_startup_refusals",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -214,7 +214,7 @@
         "status": "passed",
         "test": {
           "full_path": "c3_02_sessions_me_expiry_and_logout",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -223,7 +223,7 @@
         "status": "passed",
         "test": {
           "full_path": "c3_03_guest_disabled_escalation_and_scope_mapping",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -232,7 +232,7 @@
         "status": "passed",
         "test": {
           "full_path": "c3_04_discovery_approval_and_invite_lifecycle",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -241,7 +241,7 @@
         "status": "passed",
         "test": {
           "full_path": "c3_05_cli_login_cache_warning_reuse_and_logout",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -250,7 +250,7 @@
         "status": "passed",
         "test": {
           "full_path": "c3_06_launch_agent_dry_run_guards_and_status_contract",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -259,7 +259,7 @@
         "status": "passed",
         "test": {
           "full_path": "c4_01_hl_rust_002_core_purity_no_std_no_deps_no_debug_methods",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec004"
         }
@@ -268,7 +268,7 @@
         "status": "passed",
         "test": {
           "full_path": "c4_02_hl_rust_003_aeneas_extracted_lean_hygiene",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec004"
         }
@@ -277,7 +277,7 @@
         "status": "passed",
         "test": {
           "full_path": "c4_03_hl_rust_004_proof_modules_coverage_and_loc_budget",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec004"
         }
@@ -286,7 +286,7 @@
         "status": "passed",
         "test": {
           "full_path": "c4_04_hl_rust_005_check_axioms_allowlist_and_completeness",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec004"
         }
@@ -295,7 +295,7 @@
         "status": "passed",
         "test": {
           "full_path": "c4_06_bidirectional_sqlite_v4_interop",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "oracle_go_interop"
         }
@@ -304,7 +304,7 @@
         "status": "passed",
         "test": {
           "full_path": "c4_06_compat_binaries_and_env_precedence",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "oracle_go_interop"
         }
@@ -313,7 +313,7 @@
         "status": "passed",
         "test": {
           "full_path": "c4_06_wire_cli_http_oracle_rust_vs_go",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "oracle_go_interop"
         }
@@ -322,16 +322,16 @@
         "status": "passed",
         "test": {
           "full_path": "tests::command_pool_always_refuses_adapter_required",
-          "package": "haligward-lease-core-tests",
+          "package": "curator-lease-core-tests",
           "target_kind": "lib",
-          "target_name": "haligward_lease_core_tests"
+          "target_name": "curator_lease_core_tests"
         }
       },
       {
         "status": "passed",
         "test": {
           "full_path": "go_state_cutover_scope_parity_and_readonly_no_rewrite",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "seallink_sdk_integration"
         }
@@ -340,7 +340,7 @@
         "status": "passed",
         "test": {
           "full_path": "real_sdk_daemon_auth_rbac_invites_audit_and_restart",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "seallink_sdk_integration"
         }
@@ -349,7 +349,7 @@
         "status": "passed",
         "test": {
           "full_path": "fresh_process_seallink_sdk_registry_https_connector_does_not_panic",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "seallink_tls_provider_regression"
         }
@@ -358,7 +358,7 @@
         "status": "passed",
         "test": {
           "full_path": "audit_exact_causal_rows_and_pagination",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -367,7 +367,7 @@
         "status": "passed",
         "test": {
           "full_path": "dispatcher_bounds_deduplicates_and_joins_shutdown",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -376,7 +376,7 @@
         "status": "passed",
         "test": {
           "full_path": "eviction_result_allowlist_and_clock_fallback",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -385,7 +385,7 @@
         "status": "passed",
         "test": {
           "full_path": "eviction_webhook_retry_signature_sanctuary_and_callback",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -394,7 +394,7 @@
         "status": "passed",
         "test": {
           "full_path": "fencing_saturation_and_resource_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -403,7 +403,7 @@
         "status": "passed",
         "test": {
           "full_path": "sanctuary_path_resolution_child",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -412,7 +412,7 @@
         "status": "passed",
         "test": {
           "full_path": "seam_coupled_fsm_matches_live_server_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -421,7 +421,7 @@
         "status": "passed",
         "test": {
           "full_path": "seam_step_lease_matches_live_server_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -430,7 +430,7 @@
         "status": "passed",
         "test": {
           "full_path": "seam_step_request_matches_live_server_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -439,7 +439,7 @@
         "status": "passed",
         "test": {
           "full_path": "seam_waiter_outranks_matches_sqlite_promotion_order",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -448,7 +448,7 @@
         "status": "passed",
         "test": {
           "full_path": "all_sso_and_role_routes_and_aliases",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "transport_tests"
         }
@@ -457,7 +457,7 @@
         "status": "passed",
         "test": {
           "full_path": "all_transport_store_and_sso_work_runs_off_tokio_worker",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "transport_tests"
         }
@@ -466,7 +466,7 @@
         "status": "passed",
         "test": {
           "full_path": "tls13_loopback_handshake_and_tls12_refusal",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "transport_tests"
         }
@@ -475,7 +475,7 @@
         "status": "passed",
         "test": {
           "full_path": "webhook_signature_is_go_compatible",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "transport_tests"
         }
@@ -484,7 +484,7 @@
         "status": "passed",
         "test": {
           "full_path": "wire_tests::core_error_as_str_exhaustive_wire_bijection",
-          "package": "haligward-lease-wire",
+          "package": "curator-lease-wire",
           "target_kind": "test",
           "target_name": "wire_tests"
         }
@@ -493,7 +493,7 @@
         "status": "passed",
         "test": {
           "full_path": "wire_tests::grammars_match_spec001",
-          "package": "haligward-lease-wire",
+          "package": "curator-lease-wire",
           "target_kind": "test",
           "target_name": "wire_tests"
         }
@@ -502,7 +502,7 @@
         "status": "passed",
         "test": {
           "full_path": "wire_tests::strict_json_rejects_dups_surrogates_oversize_and_floats",
-          "package": "haligward-lease-wire",
+          "package": "curator-lease-wire",
           "target_kind": "test",
           "target_name": "wire_tests"
         }
@@ -517,9 +517,9 @@
         "spec_key": "FSPEC-001",
         "test": {
           "full_path": "tests::command_pool_always_refuses_adapter_required",
-          "package": "haligward-lease-core-tests",
+          "package": "curator-lease-core-tests",
           "target_kind": "lib",
-          "target_name": "haligward_lease_core_tests"
+          "target_name": "curator_lease_core_tests"
         }
       },
       {
@@ -528,7 +528,7 @@
         "spec_key": "FSPEC-001",
         "test": {
           "full_path": "seam_step_lease_matches_live_server_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -539,7 +539,7 @@
         "spec_key": "FSPEC-001",
         "test": {
           "full_path": "seam_step_request_matches_live_server_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -550,7 +550,7 @@
         "spec_key": "FSPEC-001",
         "test": {
           "full_path": "seam_waiter_outranks_matches_sqlite_promotion_order",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -561,7 +561,7 @@
         "spec_key": "FSPEC-001",
         "test": {
           "full_path": "wire_tests::grammars_match_spec001",
-          "package": "haligward-lease-wire",
+          "package": "curator-lease-wire",
           "target_kind": "test",
           "target_name": "wire_tests"
         }
@@ -572,7 +572,7 @@
         "spec_key": "FSPEC-001",
         "test": {
           "full_path": "seam_coupled_fsm_matches_live_server_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -583,7 +583,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_02_pool_lifecycle_policy_and_class_priority",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -594,7 +594,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_02_pool_lifecycle_policy_and_class_priority",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -605,7 +605,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "seam_waiter_outranks_matches_sqlite_promotion_order",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -616,7 +616,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_03_renewal_caps_expiry_and_invalid_durations",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -627,7 +627,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_07_restart_reboot_replay_and_cancellation",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -638,7 +638,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "fencing_saturation_and_resource_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -649,7 +649,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_02_pool_lifecycle_policy_and_class_priority",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -660,7 +660,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "seam_step_request_matches_live_server_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -671,7 +671,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_07_restart_reboot_replay_and_cancellation",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -682,7 +682,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "seam_step_lease_matches_live_server_transitions",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -693,7 +693,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_04_evict_reclaims_promotes_and_replays_terminal_snapshots",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -704,7 +704,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_07_restart_reboot_replay_and_cancellation",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -715,7 +715,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_02_pool_lifecycle_policy_and_class_priority",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -726,7 +726,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_02_pool_lifecycle_policy_and_class_priority",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -737,7 +737,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_04_role_matrix_admin_consumer_watcher",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -748,7 +748,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_04_scope_matches",
-          "package": "haligward-lease-authstub",
+          "package": "curator-lease-authstub",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -759,7 +759,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_05_scope_matching_role_profiles_and_default_deny",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -770,7 +770,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_06_consumer_ownership_isolation",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -781,7 +781,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_07_bootstrap_rbac_management_and_last_admin_guard",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -792,7 +792,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_05_scope_matching_role_profiles_and_default_deny",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -803,7 +803,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "c3_03_guest_disabled_escalation_and_scope_mapping",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -814,7 +814,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "fresh_process_seallink_sdk_registry_https_connector_does_not_panic",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "seallink_tls_provider_regression"
         }
@@ -825,7 +825,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c4_06_compat_binaries_and_env_precedence",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "oracle_go_interop"
         }
@@ -836,7 +836,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "state_directory_migration_is_ordered",
-          "package": "haligward-lease-cli",
+          "package": "curator-lease-cli",
           "target_kind": "test",
           "target_name": "cli_contract"
         }
@@ -847,7 +847,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "webhook_signature_is_go_compatible",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "transport_tests"
         }
@@ -858,7 +858,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "sanctuary_path_resolution_child",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -869,7 +869,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_01_legacy_schemas_migrate_to_v4_through_live_daemon",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -880,7 +880,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_08_privacy_permissions_and_clean_close",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -891,7 +891,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_04_evict_reclaims_promotes_and_replays_terminal_snapshots",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -902,7 +902,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_07_restart_reboot_replay_and_cancellation",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -913,7 +913,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "audit_exact_causal_rows_and_pagination",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -924,7 +924,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_05_eviction_hooks_deliver_and_fail_closed",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -935,7 +935,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_05_eviction_hooks_deliver_and_fail_closed",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -946,7 +946,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "dispatcher_bounds_deduplicates_and_joins_shutdown",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -957,7 +957,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "eviction_webhook_retry_signature_sanctuary_and_callback",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -968,7 +968,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "eviction_result_allowlist_and_clock_fallback",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "store_tests"
         }
@@ -979,7 +979,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_08_privacy_permissions_and_clean_close",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -990,7 +990,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "tls13_loopback_handshake_and_tls12_refusal",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "transport_tests"
         }
@@ -1001,7 +1001,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c1_06_dual_transport_rest_limits_and_disconnects",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec001"
         }
@@ -1012,7 +1012,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "c4_06_wire_cli_http_oracle_rust_vs_go",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "oracle_go_interop"
         }
@@ -1023,7 +1023,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "process_sigint_and_sigterm_emit_json_exit_130",
-          "package": "haligward-lease-cli",
+          "package": "curator-lease-cli",
           "target_kind": "test",
           "target_name": "transport_contract"
         }
@@ -1034,7 +1034,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_01_field_validators",
-          "package": "haligward-lease-authstub",
+          "package": "curator-lease-authstub",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -1045,7 +1045,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_01_jws_algorithms_and_refusals_over_live_transports",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -1056,7 +1056,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_02_verifier_copies_keys",
-          "package": "haligward-lease-authstub",
+          "package": "curator-lease-authstub",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -1067,7 +1067,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_02_rotation_cli_token_roundtrip_and_key_file_refusals",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -1078,7 +1078,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_03_bearer_binding_and_unix_modes",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -1089,7 +1089,7 @@
         "spec_key": "SPEC-002",
         "test": {
           "full_path": "c2_04_role_matrix_admin_consumer_watcher",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec002"
         }
@@ -1100,7 +1100,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "c3_01_provider_isolation_actor_binding_and_startup_refusals",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -1111,7 +1111,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "c3_01_provider_isolation_actor_binding_and_startup_refusals",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -1122,7 +1122,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "c3_02_sessions_me_expiry_and_logout",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -1133,7 +1133,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "real_sdk_daemon_auth_rbac_invites_audit_and_restart",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "seallink_sdk_integration"
         }
@@ -1144,7 +1144,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "c3_04_discovery_approval_and_invite_lifecycle",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -1155,7 +1155,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "all_sso_and_role_routes_and_aliases",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "transport_tests"
         }
@@ -1166,7 +1166,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "c3_05_cli_login_cache_warning_reuse_and_logout",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -1177,7 +1177,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "warnings_have_ttl_and_daily_admin_guidance",
-          "package": "haligward-lease-cli",
+          "package": "curator-lease-cli",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -1188,7 +1188,7 @@
         "spec_key": "SPEC-003",
         "test": {
           "full_path": "c3_06_launch_agent_dry_run_guards_and_status_contract",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec003"
         }
@@ -1199,7 +1199,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "public_crate_artifacts_exclude_private_review_markers_and_core_dependency",
-          "package": "haligward-lease-cli",
+          "package": "curator-lease-cli",
           "target_kind": "test",
           "target_name": "adversarial_contract"
         }
@@ -1210,7 +1210,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "c4_01_hl_rust_002_core_purity_no_std_no_deps_no_debug_methods",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec004"
         }
@@ -1221,7 +1221,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "c4_02_hl_rust_003_aeneas_extracted_lean_hygiene",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec004"
         }
@@ -1232,7 +1232,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "c4_03_hl_rust_004_proof_modules_coverage_and_loc_budget",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec004"
         }
@@ -1243,7 +1243,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "c4_04_hl_rust_005_check_axioms_allowlist_and_completeness",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "conformance_spec004"
         }
@@ -1254,7 +1254,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "wire_tests::core_error_as_str_exhaustive_wire_bijection",
-          "package": "haligward-lease-wire",
+          "package": "curator-lease-wire",
           "target_kind": "test",
           "target_name": "wire_tests"
         }
@@ -1265,7 +1265,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "all_transport_store_and_sso_work_runs_off_tokio_worker",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "transport_tests"
         }
@@ -1276,7 +1276,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "go_state_cutover_scope_parity_and_readonly_no_rewrite",
-          "package": "haligward-lease-server",
+          "package": "curator-lease-server",
           "target_kind": "test",
           "target_name": "seallink_sdk_integration"
         }
@@ -1287,7 +1287,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "c4_06_compat_binaries_and_env_precedence",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "oracle_go_interop"
         }
@@ -1298,7 +1298,7 @@
         "spec_key": "SPEC-004",
         "test": {
           "full_path": "c4_06_bidirectional_sqlite_v4_interop",
-          "package": "haligward-lease-conformance",
+          "package": "curator-lease-conformance",
           "target_kind": "test",
           "target_name": "oracle_go_interop"
         }
@@ -1309,7 +1309,7 @@
         "spec_key": "SPEC-001",
         "test": {
           "full_path": "wire_tests::strict_json_rejects_dups_surrogates_oversize_and_floats",
-          "package": "haligward-lease-wire",
+          "package": "curator-lease-wire",
           "target_kind": "test",
           "target_name": "wire_tests"
         }
@@ -1318,7 +1318,7 @@
     "skipped_count": 0
   },
   "conformance_tests_executed": true,
-  "controller_sha256": "cf9f40ddd2f5aec3e09062bffcdc4b59b265af4dd717d3c5e6e392fbe4d380ff",
+  "controller_sha256": "fac3b1540b4358ec53bf70e05c3ce2c7fdc482a16c185afe51ac7963dcd4d6d7",
   "counts": {
     "conformance_only": 44,
     "gap": 1,
@@ -1336,62 +1336,68 @@
   },
   "freshness_mode": "live",
   "leaves": {
-    "aeneas_lean_sha256": "6f6f95667787c52f9b653d96c3f021c715d6189655652c4508f47a6376162014",
-    "check_axioms_sha256": "e99c23b66bc2b7c74760e3a2f0a56669417abe94838407c082d1c6ecd47ee47a",
-    "inputs_sha256": "52001944bbf9bf786f7b4566f0c23ca768922f2b33fb07f3e755f16ba8a03aa4",
-    "manifest_rules_sha256": "b90fc30a7593203d678d1eb7adb1306e77f2970e5b61bbf309e689d90838e51a",
-    "proofs_lean_sha256": "f478ba54d4858bfdd2bdfeda1bf5b92b8a10a7880858a7fa807ad5c9fd0acb46",
-    "rust_core_files_sha256": "82ca2916a2b01b5cd0a5f894af0ea37c1905f34c0f9c4cd40b45befb5b48f582",
-    "shell_crates_sha256": "5be05fc9c9da557a15497e00b375aa13ef118178c2cf391b00aa71e9e908f316",
+    "aeneas_lean_sha256": "491d86d5462f14ac73267710cf75fafed41d6aba61f798b636047b57d163a92b",
+    "check_axioms_sha256": "3078dfdc1d7213b6d215407482a40b1dd1eb90be5a0b62d5e5264a83b059154f",
+    "inputs_sha256": "815b91fb5b06bc593c6fd126f5034c6b8f671d8c39f8799d3ccf29ae064b5e07",
+    "manifest_rules_sha256": "132ef49cbf909821515439a18de6104bff3b75fa279d15f5852dd330a10bd0bc",
+    "proofs_lean_sha256": "3ec681d19fc3c8c3b967df465557250aaac927797d706c81647e1a76c63bf824",
+    "rust_core_files_sha256": "dac62df3c48f3096c5cb77bf1242f1c82eaf6b48a98c0821d7517cf3a476fdf5",
+    "shell_crates_sha256": "e562c9111bfc78f160e6781b7c1994b70c1816c8f62aec7a3dd7123a79bd2657",
     "spec_revs_sha256": "4ca35a4bf82346fc3a85ec186d048910dc3be9fb9ec03710fd236eb4d676d3b5",
-    "test_crates_sha256": "db18b18680de7ccf601808f0d7be03349dda60ab0b36bb3a78244bcf9bcdbc0f"
+    "test_crates_sha256": "a47371a4d58af5d2b96d6aafe8e6161db97738ffc2ece702888930ab2f44cc9d"
   },
   "project": "haligward-lease",
-  "proof_tree_sha256": "92e6614a64a0348aa116fc5c0807b2fa3999430098b5267ac3249294fea7d45f",
+  "proof_tree_sha256": "f441363ed94f1f4b7b3548ab62e0025182b9bdc1b131e4efa64316b53990d3fc",
   "schema_version": 3,
   "shell_seam_audit": {
     "audited_targets": [
       {
-        "package": "haligward-lease-authstub",
-        "src_path": "crates/haligward-lease-authstub/src/lib.rs",
+        "package": "curator-lease-authstub",
+        "src_path": "crates/curator-lease-authstub/src/lib.rs",
         "target_kind": "lib",
-        "target_name": "haligward_lease_authstub"
+        "target_name": "curator_lease_authstub"
       },
       {
-        "package": "haligward-lease-cli",
-        "src_path": "crates/haligward-lease-cli/src/lib.rs",
+        "package": "curator-lease-cli",
+        "src_path": "crates/curator-lease-cli/src/lib.rs",
         "target_kind": "lib",
-        "target_name": "haligward_lease_cli"
+        "target_name": "curator_lease_cli"
       },
       {
-        "package": "haligward-lease-cli",
-        "src_path": "crates/haligward-lease-cli/src/bin/archon-lease.rs",
+        "package": "curator-lease-cli",
+        "src_path": "crates/curator-lease-cli/src/bin/archon-lease.rs",
         "target_kind": "bin",
         "target_name": "archon-lease"
       },
       {
-        "package": "haligward-lease-cli",
-        "src_path": "crates/haligward-lease-cli/src/bin/haligward-lease.rs",
+        "package": "curator-lease-cli",
+        "src_path": "crates/curator-lease-cli/src/bin/curator-lease.rs",
+        "target_kind": "bin",
+        "target_name": "curator-lease"
+      },
+      {
+        "package": "curator-lease-cli",
+        "src_path": "crates/curator-lease-cli/src/bin/haligward-lease.rs",
         "target_kind": "bin",
         "target_name": "haligward-lease"
       },
       {
-        "package": "haligward-lease-cli",
-        "src_path": "crates/haligward-lease-cli/src/bin/swarma-lease.rs",
+        "package": "curator-lease-cli",
+        "src_path": "crates/curator-lease-cli/src/bin/swarma-lease.rs",
         "target_kind": "bin",
         "target_name": "swarma-lease"
       },
       {
-        "package": "haligward-lease-server",
-        "src_path": "crates/haligward-lease-server/src/lib.rs",
+        "package": "curator-lease-server",
+        "src_path": "crates/curator-lease-server/src/lib.rs",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
-        "package": "haligward-lease-wire",
-        "src_path": "crates/haligward-lease-wire/src/lib.rs",
+        "package": "curator-lease-wire",
+        "src_path": "crates/curator-lease-wire/src/lib.rs",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       }
     ],
     "direct_call_count": 67,
@@ -1399,543 +1405,553 @@
     "resolved_calls": [
       {
         "col": 48,
-        "core_symbol": "haligward_lease_core::resource::disable_resource",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::resource::disable_resource",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 120,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 46,
-        "core_symbol": "haligward_lease_core::resource::enable_resource",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::resource::enable_resource",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 121,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 49,
-        "core_symbol": "haligward_lease_core::resource::recover_resource",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::resource::recover_resource",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 122,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 9,
-        "core_symbol": "haligward_lease_core::resource::end_resource_lease",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::resource::end_resource_lease",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 185,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 20,
-        "core_symbol": "haligward_lease_core::lease_fsm::evaluate_release",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::lease_fsm::evaluate_release",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 232,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 20,
-        "core_symbol": "haligward_lease_core::lease_fsm::evaluate_evict",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::lease_fsm::evaluate_evict",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 260,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 8,
-        "core_symbol": "haligward_lease_core::lease_fsm::check_renew_duration_positive",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::lease_fsm::check_renew_duration_positive",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 291,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 29,
-        "core_symbol": "haligward_lease_core::lease_fsm::evaluate_renew",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::lease_fsm::evaluate_renew",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 308,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 25,
-        "core_symbol": "haligward_lease_core::lease_fsm::evaluate_cancel_with_outcome",
-        "file": "crates/haligward-lease-server/src/lifecycle.rs",
+        "core_symbol": "curator_lease_core::lease_fsm::evaluate_cancel_with_outcome",
+        "file": "crates/curator-lease-server/src/lifecycle.rs",
         "line": 389,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::policy::validate_pool_policy",
-        "file": "crates/haligward-lease-server/src/policy.rs",
+        "core_symbol": "curator_lease_core::policy::validate_pool_policy",
+        "file": "crates/curator-lease-server/src/policy.rs",
         "line": 59,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 19,
-        "core_symbol": "haligward_lease_core::types::NonNegativeI64::value",
-        "file": "crates/haligward-lease-server/src/policy.rs",
+        "core_symbol": "curator_lease_core::types::NonNegativeI64::value",
+        "file": "crates/curator-lease-server/src/policy.rs",
         "line": 63,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 41,
-        "core_symbol": "haligward_lease_core::types::NonNegativeI64::parse",
-        "file": "crates/haligward-lease-server/src/policy.rs",
+        "core_symbol": "curator_lease_core::types::NonNegativeI64::parse",
+        "file": "crates/curator-lease-server/src/policy.rs",
         "line": 63,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 15,
-        "core_symbol": "haligward_lease_core::types::parse_max_active_cap",
-        "file": "crates/haligward-lease-server/src/policy.rs",
+        "core_symbol": "curator_lease_core::types::parse_max_active_cap",
+        "file": "crates/curator-lease-server/src/policy.rs",
         "line": 81,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 63,
-        "core_symbol": "haligward_lease_core::types::PositiveI64::value",
-        "file": "crates/haligward-lease-server/src/policy.rs",
+        "core_symbol": "curator_lease_core::types::PositiveI64::value",
+        "file": "crates/curator-lease-server/src/policy.rs",
         "line": 103,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 17,
-        "core_symbol": "haligward_lease_core::policy::check_acquire_duration",
-        "file": "crates/haligward-lease-server/src/protocol.rs",
+        "core_symbol": "curator_lease_core::policy::check_acquire_duration",
+        "file": "crates/curator-lease-server/src/protocol.rs",
         "line": 519,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 21,
-        "core_symbol": "haligward_lease_core::types::PositiveI64::parse",
-        "file": "crates/haligward-lease-server/src/protocol.rs",
+        "core_symbol": "curator_lease_core::types::PositiveI64::parse",
+        "file": "crates/curator-lease-server/src/protocol.rs",
         "line": 521,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 17,
-        "core_symbol": "haligward_lease_core::policy::check_acquire_wait_strict",
-        "file": "crates/haligward-lease-server/src/protocol.rs",
+        "core_symbol": "curator_lease_core::policy::check_acquire_wait_strict",
+        "file": "crates/curator-lease-server/src/protocol.rs",
         "line": 527,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 33,
-        "core_symbol": "haligward_lease_core::types::parse_wait_spec",
-        "file": "crates/haligward-lease-server/src/protocol.rs",
+        "core_symbol": "curator_lease_core::types::parse_wait_spec",
+        "file": "crates/curator-lease-server/src/protocol.rs",
         "line": 534,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 34,
-        "core_symbol": "haligward_lease_core::types::parse_max_active_patch",
-        "file": "crates/haligward-lease-server/src/protocol.rs",
+        "core_symbol": "curator_lease_core::types::parse_max_active_patch",
+        "file": "crates/curator-lease-server/src/protocol.rs",
         "line": 639,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 19,
-        "core_symbol": "haligward_lease_core::rbac::evaluate_rbac_revoke_checked",
-        "file": "crates/haligward-lease-server/src/rbac.rs",
+        "core_symbol": "curator_lease_core::rbac::evaluate_rbac_revoke_checked",
+        "file": "crates/curator-lease-server/src/rbac.rs",
         "line": 136,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 12,
-        "core_symbol": "haligward_lease_core::lease_fsm::is_deadline_or_boot_reached",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::lease_fsm::is_deadline_or_boot_reached",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 47,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 12,
-        "core_symbol": "haligward_lease_core::lease_fsm::is_deadline_or_boot_reached",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::lease_fsm::is_deadline_or_boot_reached",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 78,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 20,
-        "core_symbol": "haligward_lease_core::resource::disable_if_saturated",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::resource::disable_if_saturated",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 112,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 17,
-        "core_symbol": "haligward_lease_core::policy::can_grant_direct_acquire",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::policy::can_grant_direct_acquire",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 179,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 21,
-        "core_symbol": "haligward_lease_core::policy::waiter_outranks",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::policy::waiter_outranks",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 204,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 25,
-        "core_symbol": "haligward_lease_core::types::parse_max_active_cap",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::types::parse_max_active_cap",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 232,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 17,
-        "core_symbol": "haligward_lease_core::policy::can_promote_class_head",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::policy::can_promote_class_head",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 246,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 17,
-        "core_symbol": "haligward_lease_core::policy::can_promote_class_head",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::policy::can_promote_class_head",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 258,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 9,
-        "core_symbol": "haligward_lease_core::lease_fsm::can_promote_waiter",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::lease_fsm::can_promote_waiter",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 294,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 9,
-        "core_symbol": "haligward_lease_core::resource::grant_resource",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
+        "core_symbol": "curator_lease_core::resource::grant_resource",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
         "line": 316,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 23,
-        "core_symbol": "haligward_lease_core::types::PositiveI64::value",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
-        "line": 445,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::types::PositiveI64::value",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
+        "line": 451,
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 66,
-        "core_symbol": "haligward_lease_core::types::PositiveI64::value",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
-        "line": 448,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::types::PositiveI64::value",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
+        "line": 454,
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 29,
-        "core_symbol": "haligward_lease_core::types::parse_max_active_cap",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
-        "line": 475,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::types::parse_max_active_cap",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
+        "line": 481,
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 23,
-        "core_symbol": "haligward_lease_core::policy::evaluate_acquire_policy",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
-        "line": 487,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::policy::evaluate_acquire_policy",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
+        "line": 493,
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
+      },
+      {
+        "col": 12,
+        "core_symbol": "curator_lease_core::lease_fsm::is_deadline_reached",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
+        "line": 664,
+        "package": "curator-lease-server",
+        "resolution_kind": "lexical_import",
+        "target_kind": "lib",
+        "target_name": "curator_lease_server"
       },
       {
         "col": 16,
-        "core_symbol": "haligward_lease_core::lease_fsm::is_deadline_reached",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
-        "line": 640,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::lease_fsm::is_deadline_reached",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
+        "line": 688,
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 16,
-        "core_symbol": "haligward_lease_core::lease_fsm::is_deadline_reached",
-        "file": "crates/haligward-lease-server/src/scheduler.rs",
-        "line": 675,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::lease_fsm::is_deadline_reached",
+        "file": "crates/curator-lease-server/src/scheduler.rs",
+        "line": 723,
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 26,
-        "core_symbol": "haligward_lease_core::scope::translate_seallink_level_code",
-        "file": "crates/haligward-lease-server/src/sso_api.rs",
+        "core_symbol": "curator_lease_core::scope::translate_seallink_level_code",
+        "file": "crates/curator-lease-server/src/sso_api.rs",
         "line": 121,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 9,
-        "core_symbol": "haligward_lease_core::types::LeaseFencingToken::parse",
-        "file": "crates/haligward-lease-server/src/store.rs",
-        "line": 160,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::types::LeaseFencingToken::parse",
+        "file": "crates/curator-lease-server/src/store.rs",
+        "line": 164,
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 24,
-        "core_symbol": "haligward_lease_core::types::FencingToken::value",
-        "file": "crates/haligward-lease-server/src/store.rs",
-        "line": 185,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::types::FencingToken::value",
+        "file": "crates/curator-lease-server/src/store.rs",
+        "line": 189,
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 13,
-        "core_symbol": "haligward_lease_core::types::FencingToken::parse",
-        "file": "crates/haligward-lease-server/src/store.rs",
-        "line": 186,
-        "package": "haligward-lease-server",
+        "core_symbol": "curator_lease_core::types::FencingToken::parse",
+        "file": "crates/curator-lease-server/src/store.rs",
+        "line": 190,
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 9,
-        "core_symbol": "haligward_lease_core::policy::check_acquire_duration",
-        "file": "crates/haligward-lease-server/src/store_api.rs",
+        "core_symbol": "curator_lease_core::policy::check_acquire_duration",
+        "file": "crates/curator-lease-server/src/store_api.rs",
         "line": 92,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 27,
-        "core_symbol": "haligward_lease_core::types::PositiveI64::parse",
-        "file": "crates/haligward-lease-server/src/store_api.rs",
+        "core_symbol": "curator_lease_core::types::PositiveI64::parse",
+        "file": "crates/curator-lease-server/src/store_api.rs",
         "line": 93,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "associated",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 25,
-        "core_symbol": "haligward_lease_core::types::parse_wait_spec",
-        "file": "crates/haligward-lease-server/src/store_api.rs",
+        "core_symbol": "curator_lease_core::types::parse_wait_spec",
+        "file": "crates/curator-lease-server/src/store_api.rs",
         "line": 99,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 26,
-        "core_symbol": "haligward_lease_core::types::parse_max_active_patch",
-        "file": "crates/haligward-lease-server/src/store_api.rs",
+        "core_symbol": "curator_lease_core::types::parse_max_active_patch",
+        "file": "crates/curator-lease-server/src/store_api.rs",
         "line": 151,
-        "package": "haligward-lease-server",
+        "package": "curator-lease-server",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_server"
+        "target_name": "curator_lease_server"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::scope::valid_subject_bytes",
-        "file": "crates/haligward-lease-wire/src/auth.rs",
-        "line": 159,
-        "package": "haligward-lease-wire",
+        "core_symbol": "curator_lease_core::scope::valid_subject_bytes",
+        "file": "crates/curator-lease-wire/src/auth.rs",
+        "line": 160,
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::scope::check_claim_times",
-        "file": "crates/haligward-lease-wire/src/auth.rs",
-        "line": 217,
-        "package": "haligward-lease-wire",
+        "core_symbol": "curator_lease_core::scope::check_claim_times",
+        "file": "crates/curator-lease-wire/src/auth.rs",
+        "line": 218,
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::scope::validate_subject_pattern_bytes",
-        "file": "crates/haligward-lease-wire/src/auth.rs",
-        "line": 221,
-        "package": "haligward-lease-wire",
+        "core_symbol": "curator_lease_core::scope::validate_subject_pattern_bytes",
+        "file": "crates/curator-lease-wire/src/auth.rs",
+        "line": 222,
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::scope::validate_scope_bytes",
-        "file": "crates/haligward-lease-wire/src/auth.rs",
-        "line": 225,
-        "package": "haligward-lease-wire",
+        "core_symbol": "curator_lease_core::scope::validate_scope_bytes",
+        "file": "crates/curator-lease-wire/src/auth.rs",
+        "line": 226,
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::scope::scope_matches_bytes",
-        "file": "crates/haligward-lease-wire/src/auth.rs",
-        "line": 229,
-        "package": "haligward-lease-wire",
+        "core_symbol": "curator_lease_core::scope::scope_matches_bytes",
+        "file": "crates/curator-lease-wire/src/auth.rs",
+        "line": 230,
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::scope::subject_matches_bytes",
-        "file": "crates/haligward-lease-wire/src/auth.rs",
-        "line": 233,
-        "package": "haligward-lease-wire",
+        "core_symbol": "curator_lease_core::scope::subject_matches_bytes",
+        "file": "crates/curator-lease-wire/src/auth.rs",
+        "line": 234,
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 16,
-        "core_symbol": "haligward_lease_core::scope::effective_role_step",
-        "file": "crates/haligward-lease-wire/src/auth.rs",
-        "line": 245,
-        "package": "haligward-lease-wire",
+        "core_symbol": "curator_lease_core::scope::effective_role_step",
+        "file": "crates/curator-lease-wire/src/auth.rs",
+        "line": 246,
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::rbac::evaluate_rbac",
-        "file": "crates/haligward-lease-wire/src/auth.rs",
-        "line": 312,
-        "package": "haligward-lease-wire",
+        "core_symbol": "curator_lease_core::rbac::evaluate_rbac",
+        "file": "crates/curator-lease-wire/src/auth.rs",
+        "line": 313,
+        "package": "curator-lease-wire",
         "resolution_kind": "lexical_import",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::scope::valid_tag_bytes",
-        "file": "crates/haligward-lease-wire/src/grammar.rs",
+        "core_symbol": "curator_lease_core::scope::valid_tag_bytes",
+        "file": "crates/curator-lease-wire/src/grammar.rs",
         "line": 7,
-        "package": "haligward-lease-wire",
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       },
       {
         "col": 5,
-        "core_symbol": "haligward_lease_core::scope::valid_short_id_bytes",
-        "file": "crates/haligward-lease-wire/src/grammar.rs",
+        "core_symbol": "curator_lease_core::scope::valid_short_id_bytes",
+        "file": "crates/curator-lease-wire/src/grammar.rs",
         "line": 139,
-        "package": "haligward-lease-wire",
+        "package": "curator-lease-wire",
         "resolution_kind": "qualified",
         "target_kind": "lib",
-        "target_name": "haligward_lease_wire"
+        "target_name": "curator_lease_wire"
       }
     ],
     "unaudited_dependent_crates": [],
@@ -1945,279 +1961,279 @@
     "unresolved_possible_calls": [],
     "waived_unresolved_calls": []
   },
-  "snapshot_sha256": "10c02862ab7588b786f39f405d017692358537ef8427600492e3159125e988eb",
-  "source_rev": "8004128850ca7f3f6907094b7546f1091884a77a",
+  "snapshot_sha256": "85cec3a0aa50a28b840979a529658c0d00dbdf133c0ebd663e2b3d2b72d87043",
+  "source_rev": "37be88acb0550b13b2b65b1be1542b02c6cdc7e7",
   "strict_fspec": true,
   "strict_shell_seam": true,
   "theorem_bindings": [
     [
-      "HaligwardLeaseCore.Proofs.FencingToken_parse_iff",
+      "CuratorLeaseCore.Proofs.FencingToken_parse_iff",
       "types.FencingToken.parse"
     ],
     [
-      "HaligwardLeaseCore.Proofs.FencingToken_parse_iff",
+      "CuratorLeaseCore.Proofs.FencingToken_parse_iff",
       "types.FencingToken.value"
     ],
     [
-      "HaligwardLeaseCore.Proofs.LeaseFencingToken_parse_iff",
+      "CuratorLeaseCore.Proofs.LeaseFencingToken_parse_iff",
       "types.LeaseFencingToken.parse"
     ],
     [
-      "HaligwardLeaseCore.Proofs.NonNegativeI64_parse_iff",
+      "CuratorLeaseCore.Proofs.NonNegativeI64_parse_iff",
       "types.NonNegativeI64.parse"
     ],
     [
-      "HaligwardLeaseCore.Proofs.NonNegativeI64_parse_iff",
+      "CuratorLeaseCore.Proofs.NonNegativeI64_parse_iff",
       "types.NonNegativeI64.value"
     ],
     [
-      "HaligwardLeaseCore.Proofs.PositiveI64_parse_iff",
+      "CuratorLeaseCore.Proofs.PositiveI64_parse_iff",
       "types.PositiveI64.parse"
     ],
     [
-      "HaligwardLeaseCore.Proofs.PositiveI64_parse_iff",
+      "CuratorLeaseCore.Proofs.PositiveI64_parse_iff",
       "types.PositiveI64.value"
     ],
     [
-      "HaligwardLeaseCore.Proofs.acquire_policy_precedence_and_overlap_witnesses",
+      "CuratorLeaseCore.Proofs.acquire_policy_precedence_and_overlap_witnesses",
       "policy.evaluate_acquire_policy"
     ],
     [
-      "HaligwardLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
+      "CuratorLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
       "policy.check_acquire_duration"
     ],
     [
-      "HaligwardLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
+      "CuratorLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
       "policy.check_acquire_wait_strict"
     ],
     [
-      "HaligwardLeaseCore.Proofs.cancel_vs_grant_mutual_exclusion",
+      "CuratorLeaseCore.Proofs.cancel_vs_grant_mutual_exclusion",
       "lease_fsm.evaluate_cancel_with_outcome"
     ],
     [
-      "HaligwardLeaseCore.Proofs.claim_times_skew_sound",
+      "CuratorLeaseCore.Proofs.claim_times_skew_sound",
       "scope.check_claim_times"
     ],
     [
-      "HaligwardLeaseCore.Proofs.command_pool_fail_closed",
+      "CuratorLeaseCore.Proofs.command_pool_fail_closed",
       "policy.evaluate_acquire_policy"
     ],
     [
-      "HaligwardLeaseCore.Proofs.command_pool_fail_closed",
+      "CuratorLeaseCore.Proofs.command_pool_fail_closed",
       "resource.recover_resource"
     ],
     [
-      "HaligwardLeaseCore.Proofs.coupled_fsm_refines_spec",
+      "CuratorLeaseCore.Proofs.coupled_fsm_refines_spec",
       "lease_fsm.step_lease"
     ],
     [
-      "HaligwardLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
+      "CuratorLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
       "policy.can_grant_direct_acquire"
     ],
     [
-      "HaligwardLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
+      "CuratorLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
       "policy.can_promote_class_head"
     ],
     [
-      "HaligwardLeaseCore.Proofs.disable_if_saturated_sound",
+      "CuratorLeaseCore.Proofs.disable_if_saturated_sound",
       "resource.disable_if_saturated"
     ],
     [
-      "HaligwardLeaseCore.Proofs.evaluate_acquire_policy_refines_spec",
+      "CuratorLeaseCore.Proofs.evaluate_acquire_policy_refines_spec",
       "policy.evaluate_acquire_policy"
     ],
     [
-      "HaligwardLeaseCore.Proofs.evaluate_rbac_refines_spec",
+      "CuratorLeaseCore.Proofs.evaluate_rbac_refines_spec",
       "rbac.evaluate_rbac"
     ],
     [
-      "HaligwardLeaseCore.Proofs.eviction_prevents_renewal",
+      "CuratorLeaseCore.Proofs.eviction_prevents_renewal",
       "lease_fsm.evaluate_evict"
     ],
     [
-      "HaligwardLeaseCore.Proofs.fencing_saturation_disables",
+      "CuratorLeaseCore.Proofs.fencing_saturation_disables",
       "resource.enable_resource"
     ],
     [
-      "HaligwardLeaseCore.Proofs.fencing_saturation_disables",
+      "CuratorLeaseCore.Proofs.fencing_saturation_disables",
       "resource.end_resource_lease"
     ],
     [
-      "HaligwardLeaseCore.Proofs.fencing_strictly_monotonic",
+      "CuratorLeaseCore.Proofs.fencing_strictly_monotonic",
       "resource.grant_resource"
     ],
     [
-      "HaligwardLeaseCore.Proofs.last_global_admin_self_lockout_guard",
+      "CuratorLeaseCore.Proofs.last_global_admin_self_lockout_guard",
       "rbac.evaluate_rbac_revoke_checked"
     ],
     [
-      "HaligwardLeaseCore.Proofs.manual_single_active_lease_exclusion",
+      "CuratorLeaseCore.Proofs.manual_single_active_lease_exclusion",
       "resource.disable_resource"
     ],
     [
-      "HaligwardLeaseCore.Proofs.manual_single_active_lease_exclusion",
+      "CuratorLeaseCore.Proofs.manual_single_active_lease_exclusion",
       "resource.grant_resource"
     ],
     [
-      "HaligwardLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
+      "CuratorLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
       "lease_fsm.can_promote_waiter"
     ],
     [
-      "HaligwardLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
+      "CuratorLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
       "lease_fsm.is_deadline_or_boot_reached"
     ],
     [
-      "HaligwardLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
+      "CuratorLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
       "lease_fsm.is_deadline_reached"
     ],
     [
-      "HaligwardLeaseCore.Proofs.parse_max_active_cap_iff",
+      "CuratorLeaseCore.Proofs.parse_max_active_cap_iff",
       "types.parse_max_active_cap"
     ],
     [
-      "HaligwardLeaseCore.Proofs.parse_max_active_patch_iff",
+      "CuratorLeaseCore.Proofs.parse_max_active_patch_iff",
       "types.parse_max_active_patch"
     ],
     [
-      "HaligwardLeaseCore.Proofs.parse_wait_spec_iff",
+      "CuratorLeaseCore.Proofs.parse_wait_spec_iff",
       "types.parse_wait_spec"
     ],
     [
-      "HaligwardLeaseCore.Proofs.pattern_bounds",
+      "CuratorLeaseCore.Proofs.pattern_bounds",
       "scope.validate_scope_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.pool_policy_bounds_sound",
+      "CuratorLeaseCore.Proofs.pool_policy_bounds_sound",
       "policy.validate_pool_policy"
     ],
     [
-      "HaligwardLeaseCore.Proofs.prefix_boundary",
+      "CuratorLeaseCore.Proofs.prefix_boundary",
       "scope.scope_matches_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.queue_sequence_exhaustion_fail_closed",
+      "CuratorLeaseCore.Proofs.queue_sequence_exhaustion_fail_closed",
       "policy.evaluate_acquire_policy"
     ],
     [
-      "HaligwardLeaseCore.Proofs.rbac_admin_tier_isolation",
+      "CuratorLeaseCore.Proofs.rbac_admin_tier_isolation",
       "rbac.evaluate_rbac"
     ],
     [
-      "HaligwardLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
+      "CuratorLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
       "rbac.evaluate_rbac"
     ],
     [
-      "HaligwardLeaseCore.Proofs.release_evict_and_renew_input_sound",
+      "CuratorLeaseCore.Proofs.release_evict_and_renew_input_sound",
       "lease_fsm.check_renew_duration_positive"
     ],
     [
-      "HaligwardLeaseCore.Proofs.release_evict_and_renew_input_sound",
+      "CuratorLeaseCore.Proofs.release_evict_and_renew_input_sound",
       "lease_fsm.evaluate_evict"
     ],
     [
-      "HaligwardLeaseCore.Proofs.release_evict_and_renew_input_sound",
+      "CuratorLeaseCore.Proofs.release_evict_and_renew_input_sound",
       "lease_fsm.evaluate_release"
     ],
     [
-      "HaligwardLeaseCore.Proofs.renewal_bounded_by_caps",
+      "CuratorLeaseCore.Proofs.renewal_bounded_by_caps",
       "lease_fsm.evaluate_renew"
     ],
     [
-      "HaligwardLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
+      "CuratorLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
       "scope.effective_role_step"
     ],
     [
-      "HaligwardLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
+      "CuratorLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
       "scope.scope_matches_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
+      "CuratorLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
       "scope.translate_seallink_level_code"
     ],
     [
-      "HaligwardLeaseCore.Proofs.scope_matches_sound",
+      "CuratorLeaseCore.Proofs.scope_matches_sound",
       "scope.scope_matches_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "CuratorLeaseCore.Proofs.scope_validators_sound",
       "scope.valid_short_id_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "CuratorLeaseCore.Proofs.scope_validators_sound",
       "scope.valid_subject_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "CuratorLeaseCore.Proofs.scope_validators_sound",
       "scope.valid_tag_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "CuratorLeaseCore.Proofs.scope_validators_sound",
       "scope.validate_scope_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.scope_validators_sound",
+      "CuratorLeaseCore.Proofs.scope_validators_sound",
       "scope.validate_subject_pattern_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.subject_matches_sound",
+      "CuratorLeaseCore.Proofs.subject_matches_sound",
       "scope.subject_matches_bytes"
     ],
     [
-      "HaligwardLeaseCore.Proofs.terminal_states_irreversible",
+      "CuratorLeaseCore.Proofs.terminal_states_irreversible",
       "lease_fsm.step_lease"
     ],
     [
-      "HaligwardLeaseCore.Proofs.terminal_states_irreversible",
+      "CuratorLeaseCore.Proofs.terminal_states_irreversible",
       "lease_fsm.step_request"
     ],
     [
-      "HaligwardLeaseCore.Proofs.waiter_outranks_strict_order",
+      "CuratorLeaseCore.Proofs.waiter_outranks_strict_order",
       "policy.waiter_outranks"
     ],
     [
-      "HaligwardLeaseCore.Proofs.watcher_mutation_isolation",
+      "CuratorLeaseCore.Proofs.watcher_mutation_isolation",
       "rbac.evaluate_rbac"
     ]
   ],
   "theorems": [
-    "HaligwardLeaseCore.Proofs.FencingToken_parse_iff",
-    "HaligwardLeaseCore.Proofs.LeaseFencingToken_parse_iff",
-    "HaligwardLeaseCore.Proofs.NonNegativeI64_parse_iff",
-    "HaligwardLeaseCore.Proofs.PositiveI64_parse_iff",
-    "HaligwardLeaseCore.Proofs.acquire_policy_precedence_and_overlap_witnesses",
-    "HaligwardLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
-    "HaligwardLeaseCore.Proofs.cancel_vs_grant_mutual_exclusion",
-    "HaligwardLeaseCore.Proofs.claim_times_skew_sound",
-    "HaligwardLeaseCore.Proofs.command_pool_fail_closed",
-    "HaligwardLeaseCore.Proofs.coupled_fsm_refines_spec",
-    "HaligwardLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
-    "HaligwardLeaseCore.Proofs.disable_if_saturated_sound",
-    "HaligwardLeaseCore.Proofs.evaluate_acquire_policy_refines_spec",
-    "HaligwardLeaseCore.Proofs.evaluate_rbac_refines_spec",
-    "HaligwardLeaseCore.Proofs.eviction_prevents_renewal",
-    "HaligwardLeaseCore.Proofs.fencing_saturation_disables",
-    "HaligwardLeaseCore.Proofs.fencing_strictly_monotonic",
-    "HaligwardLeaseCore.Proofs.last_global_admin_self_lockout_guard",
-    "HaligwardLeaseCore.Proofs.manual_single_active_lease_exclusion",
-    "HaligwardLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
-    "HaligwardLeaseCore.Proofs.parse_max_active_cap_iff",
-    "HaligwardLeaseCore.Proofs.parse_max_active_patch_iff",
-    "HaligwardLeaseCore.Proofs.parse_wait_spec_iff",
-    "HaligwardLeaseCore.Proofs.pattern_bounds",
-    "HaligwardLeaseCore.Proofs.pool_policy_bounds_sound",
-    "HaligwardLeaseCore.Proofs.prefix_boundary",
-    "HaligwardLeaseCore.Proofs.queue_sequence_exhaustion_fail_closed",
-    "HaligwardLeaseCore.Proofs.rbac_admin_tier_isolation",
-    "HaligwardLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
-    "HaligwardLeaseCore.Proofs.release_evict_and_renew_input_sound",
-    "HaligwardLeaseCore.Proofs.renewal_bounded_by_caps",
-    "HaligwardLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
-    "HaligwardLeaseCore.Proofs.scope_matches_sound",
-    "HaligwardLeaseCore.Proofs.scope_validators_sound",
-    "HaligwardLeaseCore.Proofs.subject_matches_sound",
-    "HaligwardLeaseCore.Proofs.terminal_states_irreversible",
-    "HaligwardLeaseCore.Proofs.waiter_outranks_strict_order",
-    "HaligwardLeaseCore.Proofs.watcher_mutation_isolation"
+    "CuratorLeaseCore.Proofs.FencingToken_parse_iff",
+    "CuratorLeaseCore.Proofs.LeaseFencingToken_parse_iff",
+    "CuratorLeaseCore.Proofs.NonNegativeI64_parse_iff",
+    "CuratorLeaseCore.Proofs.PositiveI64_parse_iff",
+    "CuratorLeaseCore.Proofs.acquire_policy_precedence_and_overlap_witnesses",
+    "CuratorLeaseCore.Proofs.acquire_wait_strict_bounds_sound",
+    "CuratorLeaseCore.Proofs.cancel_vs_grant_mutual_exclusion",
+    "CuratorLeaseCore.Proofs.claim_times_skew_sound",
+    "CuratorLeaseCore.Proofs.command_pool_fail_closed",
+    "CuratorLeaseCore.Proofs.coupled_fsm_refines_spec",
+    "CuratorLeaseCore.Proofs.direct_acquire_and_class_promotion_sound",
+    "CuratorLeaseCore.Proofs.disable_if_saturated_sound",
+    "CuratorLeaseCore.Proofs.evaluate_acquire_policy_refines_spec",
+    "CuratorLeaseCore.Proofs.evaluate_rbac_refines_spec",
+    "CuratorLeaseCore.Proofs.eviction_prevents_renewal",
+    "CuratorLeaseCore.Proofs.fencing_saturation_disables",
+    "CuratorLeaseCore.Proofs.fencing_strictly_monotonic",
+    "CuratorLeaseCore.Proofs.last_global_admin_self_lockout_guard",
+    "CuratorLeaseCore.Proofs.manual_single_active_lease_exclusion",
+    "CuratorLeaseCore.Proofs.monotonic_deadline_inclusive_expiry",
+    "CuratorLeaseCore.Proofs.parse_max_active_cap_iff",
+    "CuratorLeaseCore.Proofs.parse_max_active_patch_iff",
+    "CuratorLeaseCore.Proofs.parse_wait_spec_iff",
+    "CuratorLeaseCore.Proofs.pattern_bounds",
+    "CuratorLeaseCore.Proofs.pool_policy_bounds_sound",
+    "CuratorLeaseCore.Proofs.prefix_boundary",
+    "CuratorLeaseCore.Proofs.queue_sequence_exhaustion_fail_closed",
+    "CuratorLeaseCore.Proofs.rbac_admin_tier_isolation",
+    "CuratorLeaseCore.Proofs.rbac_default_deny_and_ownership_isolation",
+    "CuratorLeaseCore.Proofs.release_evict_and_renew_input_sound",
+    "CuratorLeaseCore.Proofs.renewal_bounded_by_caps",
+    "CuratorLeaseCore.Proofs.role_aggregation_and_seallink_level_sound",
+    "CuratorLeaseCore.Proofs.scope_matches_sound",
+    "CuratorLeaseCore.Proofs.scope_validators_sound",
+    "CuratorLeaseCore.Proofs.subject_matches_sound",
+    "CuratorLeaseCore.Proofs.terminal_states_irreversible",
+    "CuratorLeaseCore.Proofs.waiter_outranks_strict_order",
+    "CuratorLeaseCore.Proofs.watcher_mutation_isolation"
   ],
   "verified_specs": {
     "FSPEC-001": {
@@ -2363,6 +2379,6 @@
       ]
     }
   },
-  "verifier_sha256": "cf9f40ddd2f5aec3e09062bffcdc4b59b265af4dd717d3c5e6e392fbe4d380ff",
+  "verifier_sha256": "fac3b1540b4358ec53bf70e05c3ce2c7fdc482a16c185afe51ac7963dcd4d6d7",
   "wire_boundary_methods": []
 }
