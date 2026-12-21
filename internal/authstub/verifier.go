@@ -71,7 +71,7 @@ func NewMultiKeyJWSVerifier(cfg VerifierConfig) (*MultiKeyJWSVerifier, error) {
 	}
 	issuers := cfg.AllowedIssuers
 	if len(issuers) == 0 {
-		issuers = []string{DefaultIssuer}
+		issuers = []string{DefaultIssuer, LegacyDefaultIssuer}
 	}
 	for _, iss := range issuers {
 		if !ValidateIssuer(iss) {

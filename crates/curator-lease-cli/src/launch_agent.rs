@@ -46,10 +46,17 @@ pub fn default_state_dir(home: &Path) -> PathBuf {
     preferred
 }
 pub fn default_socket_path() -> Result<PathBuf, &'static str> {
-    let path = default_state_dir(&system_home()?).join("service.sock");
-    let capacity = if cfg!(target_os = "macos") { 104 } else { 108 };
-    if path.as_os_str().len() + 1 > capacity {
-        return Err("socket_path_too_long");
+    let state_dir = curator_lease_server::storage::resolve_state_dir(
+        &curator_lease_server::ServerConfig::default(),
+    )
+    .map_err(|_| "unsafe_state_path")?;
+    let path = state_dir.join("service.sock");
+    if let Err(err) = curator_lease_server::unix_server::validate_paths(&path, &state_dir) {
+        return Err(match err.to_string().as_str() {
+            "socket_path_too_long" => "socket_path_too_long",
+            "permissions_invalid" => "permissions_invalid",
+            _ => "unsafe_state_path",
+        });
     }
     Ok(path)
 }

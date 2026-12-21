@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/relux-works/curator-lease-rs/internal/lease"
 )
 
 type leaseServiceDeps struct {
@@ -509,12 +511,12 @@ func parseServiceInstallFlags(args []string, deps leaseServiceDeps) (leaseServic
 		return leaseServiceSpec{}, false, false, err
 	}
 	spec.BinaryPath = resolvedBin
-	if stateDir == "" {
-		stateDir = filepath.Join(homeDir, ".curator", "lease")
-	}
-	spec.StateDir, err = filepath.Abs(stateDir)
+	spec.StateDir, err = lease.ResolveStateDir(stateDir, homeDir)
 	if err != nil {
 		return leaseServiceSpec{}, false, false, err
+	}
+	if err := lease.ValidateInstallStateDir(spec.StateDir, uint32(os.Geteuid())); err != nil {
+		return leaseServiceSpec{}, false, false, fmt.Errorf("invalid state directory or socket path: %w", err)
 	}
 	if plistPath == "" {
 		plistPath = filepath.Join(homeDir, "Library", "LaunchAgents", servicePlistName)

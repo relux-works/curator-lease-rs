@@ -38,8 +38,13 @@ fn acquire() -> Result<WireRequest, String> {
 #[test]
 fn unix_interruption_retains_auto_key_and_disconnects_without_cancel() -> TestResult {
     let root = tempfile::Builder::new().prefix("hl-").tempdir_in("/tmp")?;
-    let path = root.path().join("s");
+    std::fs::set_permissions(
+        root.path(),
+        std::os::unix::fs::PermissionsExt::from_mode(0o700),
+    )?;
+    let path = std::fs::canonicalize(root.path())?.join("s");
     let listener = UnixListener::bind(&path)?;
+    std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
     let cancel = Cancellation::new();
     let client_cancel = cancel.clone();
     let client = thread::spawn(move || {
@@ -117,8 +122,13 @@ fn unix_terminal_events_translate_to_wire_response() -> TestResult {
         ("request.cancelled", "cancelled", Some("request_cancelled")),
     ] {
         let root = tempfile::Builder::new().prefix("hl-").tempdir_in("/tmp")?;
-        let path = root.path().join("s");
+        std::fs::set_permissions(
+            root.path(),
+            std::os::unix::fs::PermissionsExt::from_mode(0o700),
+        )?;
+        let path = std::fs::canonicalize(root.path())?.join("s");
         let listener = UnixListener::bind(&path)?;
+        std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
         let request = acquire()?;
         let client_request = request.clone();
         let worker = thread::spawn(move || {
@@ -234,6 +244,11 @@ fn http_interruption_after_send_returns_unknown() -> TestResult {
 #[test]
 fn daemon_failure_preserves_only_known_request_keys() -> TestResult {
     let root = tempfile::Builder::new().prefix("hl-").tempdir_in("/tmp")?;
+    std::fs::set_permissions(
+        root.path(),
+        std::os::unix::fs::PermissionsExt::from_mode(0o700),
+    )?;
+    let canonical = std::fs::canonicalize(root.path())?;
     for (flags, id) in [
         (&["--request-id", "known-key"][..], Some("known-key")),
         (&["--id", "00000000000000000000000000000001"][..], None),
@@ -241,7 +256,7 @@ fn daemon_failure_preserves_only_known_request_keys() -> TestResult {
         let mut a = args(&["lease", "status", "--json"]);
         a.extend(args(flags));
         let req = build_request(&a, false).map_err(|r| format!("{r:?}"))?;
-        let r = UnixClient::new(root.path().join("absent")).exchange(&req, &Cancellation::new());
+        let r = UnixClient::new(canonical.join("absent")).exchange(&req, &Cancellation::new());
         assert_eq!(r.code.as_deref(), Some("daemon_unavailable"));
         assert_eq!(r.request_id.as_deref(), id);
         assert!(r.data.is_empty());
@@ -311,5 +326,82 @@ fn process_sigint_and_sigterm_emit_json_exit_130() -> TestResult {
         let mut byte = [0];
         assert_eq!(stream.read(&mut byte)?, 0);
     }
+    Ok(())
+}
+
+#[test]
+fn unix_client_fails_closed_before_connecting_or_sending_bearer() -> TestResult {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = tempfile::Builder::new()
+        .prefix("cl-uc-")
+        .tempdir_in("/tmp")?;
+    let base = std::fs::canonicalize(root.path())?;
+    let real_parent = base.join("real-curator");
+    let real_state = real_parent.join("lease");
+    std::fs::create_dir_all(&real_state)?;
+    std::fs::set_permissions(&real_parent, std::fs::Permissions::from_mode(0o700))?;
+    std::fs::set_permissions(&real_state, std::fs::Permissions::from_mode(0o700))?;
+    let real_sock = real_state.join("service.sock");
+    let listener = UnixListener::bind(&real_sock)?;
+    listener.set_nonblocking(true)?;
+    std::fs::set_permissions(&real_sock, std::fs::Permissions::from_mode(0o600))?;
+
+    let mut authed_req = build_request(&args(&["service", "status", "--json"]), true)
+        .map_err(|r| format!("{r:?}"))?;
+    authed_req.auth_token = Some("secret-bearer-must-never-leak".into());
+
+    // 1. Symlinked .curator parent fails closed before connect.
+    let sym_home = base.join("sym-home");
+    std::fs::create_dir(&sym_home)?;
+    symlink(&real_parent, sym_home.join(".curator"))?;
+    let r = UnixClient::new(sym_home.join(".curator").join("lease").join("service.sock"))
+        .exchange(&authed_req, &Cancellation::new());
+    assert_eq!(r.code.as_deref(), Some("unsafe_state_path"));
+    assert!(matches!(
+        listener.accept(),
+        Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock
+    ));
+
+    // 2. Symlinked socket leaf fails closed before connect.
+    let leaf_dir = base.join("leaf-dir");
+    std::fs::create_dir(&leaf_dir)?;
+    std::fs::set_permissions(&leaf_dir, std::fs::Permissions::from_mode(0o700))?;
+    let sym_sock = leaf_dir.join("service.sock");
+    symlink(&real_sock, &sym_sock)?;
+    let r = UnixClient::new(&sym_sock).exchange(&authed_req, &Cancellation::new());
+    assert_eq!(r.code.as_deref(), Some("unsafe_state_path"));
+    assert!(matches!(
+        listener.accept(),
+        Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock
+    ));
+
+    // 3. Group-writable existing .curator parent fails closed before connect.
+    let bad_home = base.join("bad-home");
+    let bad_curator = bad_home.join(".curator");
+    let bad_state = bad_curator.join("lease");
+    std::fs::create_dir_all(&bad_state)?;
+    std::fs::set_permissions(&bad_curator, std::fs::Permissions::from_mode(0o775))?;
+    std::fs::set_permissions(&bad_state, std::fs::Permissions::from_mode(0o700))?;
+    let bad_sock = bad_state.join("service.sock");
+    let bad_listener = UnixListener::bind(&bad_sock)?;
+    bad_listener.set_nonblocking(true)?;
+    std::fs::set_permissions(&bad_sock, std::fs::Permissions::from_mode(0o600))?;
+    let r = UnixClient::new(&bad_sock).exchange(&authed_req, &Cancellation::new());
+    assert_eq!(r.code.as_deref(), Some("permissions_invalid"));
+    assert!(matches!(
+        bad_listener.accept(),
+        Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock
+    ));
+
+    // 4. Permissive socket mode 0644 fails closed before connect.
+    std::fs::set_permissions(&bad_curator, std::fs::Permissions::from_mode(0o700))?;
+    std::fs::set_permissions(&bad_sock, std::fs::Permissions::from_mode(0o644))?;
+    let r = UnixClient::new(&bad_sock).exchange(&authed_req, &Cancellation::new());
+    assert_eq!(r.code.as_deref(), Some("permissions_invalid"));
+    assert!(matches!(
+        bad_listener.accept(),
+        Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock
+    ));
     Ok(())
 }

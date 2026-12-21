@@ -15,9 +15,11 @@ import (
 )
 
 const (
-	// DefaultIssuer is the issuer used when a signer or verifier is not told
-	// otherwise.
+	// DefaultIssuer is the issuer used when a signer is not told otherwise.
 	DefaultIssuer = "curator-lease-auth-stub"
+	// LegacyDefaultIssuer is accepted alongside DefaultIssuer by the default
+	// verifier allowlist when --issuer is not explicitly configured.
+	LegacyDefaultIssuer = "haligward-lease-auth-stub"
 	// TokenType is the mandatory JWS header "typ" value.
 	TokenType = "lease-auth-stub+jwt"
 	// MaxClockSkew is the tolerated clock difference for "exp" and "iat".

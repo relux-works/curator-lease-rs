@@ -201,10 +201,24 @@ impl UnixClient {
             return failure(request, "invalid_request");
         }
         raw.push(b'\n');
+        if cancel.is_cancelled() {
+            return interrupted(request, false);
+        }
+        let uid = nix::unistd::geteuid().as_raw();
+        let pinned =
+            match curator_lease_server::unix_server::preflight_client_socket(&self.path, uid) {
+                Ok(pinned) => pinned,
+                Err(code) => return failure(request, code),
+            };
         let connected = tokio::select! { biased; _=cancel.cancelled()=>return interrupted(request,false), result=tokio::time::timeout(Duration::from_secs(3),tokio::net::UnixStream::connect(&self.path))=>result };
         let Ok(Ok(mut stream)) = connected else {
             return failure(request, "daemon_unavailable");
         };
+        if let Err(code) =
+            curator_lease_server::unix_server::verify_connected_client_socket(&pinned, &stream, uid)
+        {
+            return failure(request, code);
+        }
         let mut written = 0;
         while written < raw.len() {
             let result = tokio::select! {biased; _=cancel.cancelled()=>return interrupted(request,written>0), result=stream.write(&raw[written..])=>result};

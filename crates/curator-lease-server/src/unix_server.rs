@@ -124,6 +124,7 @@ pub fn validate_paths(path: &Path, state_dir: &Path) -> io::Result<()> {
     if path.as_os_str().len() >= capacity {
         return Err(denied("socket_path_too_long"));
     }
+    let uid = nix::unistd::geteuid().as_raw();
     for candidate in [
         state_dir,
         path.parent().ok_or_else(|| denied("unsafe_state_path"))?,
@@ -135,11 +136,114 @@ pub fn validate_paths(path: &Path, state_dir: &Path) -> io::Result<()> {
         {
             return Err(denied("unsafe_state_path"));
         }
+        if let Ok((parent, leaf)) = fs_safe::parent_leaf(candidate)
+            && fs_safe::is_curator_lease_root(parent, leaf)
+        {
+            match fs_safe::open_dir_no_symlinks(parent) {
+                Ok(curator_dir) => fs_safe::check_curator_parent(&curator_dir, uid)?,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                    if let Ok((grandparent, _)) = fs_safe::parent_leaf(parent) {
+                        match fs_safe::open_dir_no_symlinks(grandparent) {
+                            Ok(_) => {}
+                            Err(ge) if ge.kind() == io::ErrorKind::NotFound => {}
+                            Err(_) => return Err(denied("unsafe_state_path")),
+                        }
+                    }
+                }
+                Err(_) => return Err(denied("unsafe_state_path")),
+            }
+        }
         match fs_safe::open_dir_no_symlinks(candidate) {
             Ok(_) => {}
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(_) => return Err(denied("unsafe_state_path")),
         }
+    }
+    Ok(())
+}
+
+/// Pinned parent descriptor and socket identity checked before and after a Unix
+/// client connects so credentials are never written to a symlinked or foreign socket.
+pub struct VerifiedClientSocket {
+    parent: File,
+    leaf: OsString,
+    meta: Stat,
+}
+
+/// Fail closed on symlinked ancestors, permissive/foreign `.curator` or state
+/// directories, or non-private/foreign sockets before opening a Unix connection.
+pub fn preflight_client_socket(
+    path: &Path,
+    uid: u32,
+) -> Result<VerifiedClientSocket, &'static str> {
+    use std::os::unix::fs::MetadataExt;
+
+    if !path.is_absolute()
+        || path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err("unsafe_state_path");
+    }
+    let (parent_path, leaf) = fs_safe::parent_leaf(path).map_err(|_| "unsafe_state_path")?;
+    if let Ok((grandparent, parent_name)) = fs_safe::parent_leaf(parent_path)
+        && fs_safe::is_curator_lease_root(grandparent, parent_name)
+    {
+        match fs_safe::open_dir_no_symlinks(grandparent) {
+            Ok(curator_dir) => {
+                if let Err(err) = fs_safe::check_curator_parent(&curator_dir, uid) {
+                    return Err(if err.to_string() == "permissions_invalid" {
+                        "permissions_invalid"
+                    } else {
+                        "unsafe_state_path"
+                    });
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Err("daemon_unavailable"),
+            Err(_) => return Err("unsafe_state_path"),
+        }
+    }
+    let parent = match fs_safe::open_dir_no_symlinks(parent_path) {
+        Ok(dir) => dir,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Err("daemon_unavailable"),
+        Err(_) => return Err("unsafe_state_path"),
+    };
+    let parent_meta = parent.metadata().map_err(|_| "unsafe_state_path")?;
+    if parent_meta.uid() != uid {
+        return Err("unsafe_state_path");
+    }
+    if parent_meta.mode() & 0o7777 != 0o700 {
+        return Err("permissions_invalid");
+    }
+    let sock_meta = match stat_at(&parent, leaf) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Err("daemon_unavailable"),
+        Err(_) => return Err("unsafe_state_path"),
+    };
+    if FileType::from_raw_mode(sock_meta.st_mode) != FileType::Socket || sock_meta.st_uid != uid {
+        return Err("unsafe_state_path");
+    }
+    if Mode::from_raw_mode(sock_meta.st_mode) != PRIVATE {
+        return Err("permissions_invalid");
+    }
+    Ok(VerifiedClientSocket {
+        parent,
+        leaf: leaf.to_owned(),
+        meta: sock_meta,
+    })
+}
+
+/// Confirm the connected peer UID and that the pinned socket inode did not swap
+/// between preflight and connect before any request or bearer token is written.
+pub fn verify_connected_client_socket(
+    pinned: &VerifiedClientSocket,
+    stream: &UnixStream,
+    uid: u32,
+) -> Result<(), &'static str> {
+    check_peer_uid(stream, uid).map_err(|_| "permissions_invalid")?;
+    let current = stat_at(&pinned.parent, &pinned.leaf).map_err(|_| "unsafe_state_path")?;
+    if !same_file(&current, &pinned.meta) || !owned_socket(&current, uid) {
+        return Err("unsafe_state_path");
     }
     Ok(())
 }

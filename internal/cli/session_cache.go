@@ -40,7 +40,7 @@ func SessionCachePath(explicit string) string {
 	if p := strings.TrimSpace(explicit); p != "" {
 		return p
 	}
-	if p := firstNonEmptyEnv("CURATOR_LEASE_SESSION_FILE", "HALIGWARD_LEASE_SESSION_FILE", "ARCHON_LEASE_SESSION_FILE"); p != "" {
+	if p := firstNonEmptyEnv("CURATOR_LEASE_SESSION_FILE", "HALIGWARD_LEASE_SESSION_FILE", "ARCHON_LEASE_SESSION_FILE", "SWARMA_LEASE_SESSION_FILE"); p != "" {
 		return p
 	}
 	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
@@ -153,9 +153,20 @@ func isCachedSessionActive(s CachedSession, now time.Time) bool {
 	return true
 }
 
-// LoadCachedSession returns the active cached session for hostURL if present.
-func LoadCachedSession(explicitPath, hostURL string, now time.Time) (CachedSession, bool, error) {
-	path := SessionCachePath(explicitPath)
+func usingDefaultSessionCache(explicitPath string) bool {
+	return strings.TrimSpace(explicitPath) == "" &&
+		firstNonEmptyEnv("CURATOR_LEASE_SESSION_FILE", "HALIGWARD_LEASE_SESSION_FILE", "ARCHON_LEASE_SESSION_FILE", "SWARMA_LEASE_SESSION_FILE") == ""
+}
+
+func legacySessionCachePath() string {
+	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
+		return filepath.Join(xdg, "haligward-lease", "sessions.json")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config", "haligward-lease", "sessions.json")
+}
+
+func loadActiveSessionFrom(path, hostURL string, now time.Time) (CachedSession, bool, error) {
 	cache, err := LoadSessionCache(path)
 	if err != nil {
 		return CachedSession{}, false, err
@@ -166,7 +177,40 @@ func LoadCachedSession(explicitPath, hostURL string, now time.Time) (CachedSessi
 	return CachedSession{}, false, nil
 }
 
-// SaveCachedSession persists entry under hostURL in the 0600 session cache.
+func deleteSessionAt(path, hostURL string) error {
+	exists, err := checkSessionFileHygiene(path)
+	if err != nil || !exists {
+		return err
+	}
+	cache, err := LoadSessionCache(path)
+	if err != nil {
+		return err
+	}
+	if _, ok := cache.Sessions[sessionCacheKey(hostURL)]; !ok {
+		return nil
+	}
+	delete(cache.Sessions, sessionCacheKey(hostURL))
+	return SaveSessionCache(path, cache)
+}
+
+// LoadCachedSession returns the active cached session for hostURL if present,
+// checking the validated legacy default cache when no explicit path/env override is set.
+func LoadCachedSession(explicitPath, hostURL string, now time.Time) (CachedSession, bool, error) {
+	path := SessionCachePath(explicitPath)
+	s, ok, err := loadActiveSessionFrom(path, hostURL, now)
+	if err != nil || ok {
+		return s, ok, err
+	}
+	if usingDefaultSessionCache(explicitPath) {
+		if legacy := legacySessionCachePath(); legacy != path {
+			return loadActiveSessionFrom(legacy, hostURL, now)
+		}
+	}
+	return CachedSession{}, false, nil
+}
+
+// SaveCachedSession persists entry under hostURL in the 0600 session cache and
+// clears any stale default-location legacy entry for the same host.
 func SaveCachedSession(explicitPath, hostURL string, entry CachedSession) error {
 	path := SessionCachePath(explicitPath)
 	cache, err := LoadSessionCache(path)
@@ -179,22 +223,30 @@ func SaveCachedSession(explicitPath, hostURL string, entry CachedSession) error 
 		entry.UpdatedAt = time.Now().Unix()
 	}
 	cache.Sessions[sessionCacheKey(hostURL)] = entry
-	return SaveSessionCache(path, cache)
+	if err := SaveSessionCache(path, cache); err != nil {
+		return err
+	}
+	if usingDefaultSessionCache(explicitPath) {
+		if legacy := legacySessionCachePath(); legacy != path {
+			return deleteSessionAt(legacy, hostURL)
+		}
+	}
+	return nil
 }
 
-// DeleteCachedSession removes the session entry for hostURL if present.
+// DeleteCachedSession removes the session entry for hostURL from the active cache
+// (and the validated legacy default cache when using default discovery).
 func DeleteCachedSession(explicitPath, hostURL string) error {
 	path := SessionCachePath(explicitPath)
-	exists, err := checkSessionFileHygiene(path)
-	if err != nil || !exists {
+	if err := deleteSessionAt(path, hostURL); err != nil {
 		return err
 	}
-	cache, err := LoadSessionCache(path)
-	if err != nil {
-		return err
+	if usingDefaultSessionCache(explicitPath) {
+		if legacy := legacySessionCachePath(); legacy != path {
+			return deleteSessionAt(legacy, hostURL)
+		}
 	}
-	delete(cache.Sessions, sessionCacheKey(hostURL))
-	return SaveSessionCache(path, cache)
+	return nil
 }
 
 // FormatSuperadminWarning returns an unmistakable stderr warning banner when operating

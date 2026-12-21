@@ -466,8 +466,13 @@ fn unix_frame_boundaries_include_optional_cr_and_preserve_buffered_events() -> T
         (65536, "", false),
     ] {
         let dir = tempfile::Builder::new().prefix("hl-").tempdir_in("/tmp")?;
-        let socket = dir.path().join("s");
+        fs::set_permissions(
+            dir.path(),
+            std::os::unix::fs::PermissionsExt::from_mode(0o700),
+        )?;
+        let socket = fs::canonicalize(dir.path())?.join("s");
         let listener = UnixListener::bind(&socket)?;
+        fs::set_permissions(&socket, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
         let request =
             build_request(&args(&["service", "status", "--json"]), false).map_err(|_| "request")?;
         let worker =
@@ -652,8 +657,13 @@ fn public_crate_artifacts_exclude_private_review_markers_and_core_dependency() -
 #[test]
 fn queued_and_terminal_frames_can_share_one_write() -> TestResult {
     let dir = tempfile::Builder::new().prefix("hl-").tempdir_in("/tmp")?;
-    let socket = dir.path().join("s");
+    fs::set_permissions(
+        dir.path(),
+        std::os::unix::fs::PermissionsExt::from_mode(0o700),
+    )?;
+    let socket = fs::canonicalize(dir.path())?.join("s");
     let listener = UnixListener::bind(&socket)?;
+    fs::set_permissions(&socket, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
     let request = build_request(
         &args(&[
             "lease",

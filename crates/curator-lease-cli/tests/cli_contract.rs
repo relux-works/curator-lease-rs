@@ -1585,8 +1585,16 @@ fn pool_list_and_resource_list_human_and_json_contract() -> TestResult {
         let sock_dir = tempfile::Builder::new()
             .prefix("hl-u-")
             .tempdir_in("/tmp")?;
-        let sock_path = sock_dir.path().join("s.sock");
+        std::fs::set_permissions(
+            sock_dir.path(),
+            std::os::unix::fs::PermissionsExt::from_mode(0o700),
+        )?;
+        let sock_path = std::fs::canonicalize(sock_dir.path())?.join("s.sock");
         let listener = std::os::unix::net::UnixListener::bind(&sock_path)?;
+        std::fs::set_permissions(
+            &sock_path,
+            std::os::unix::fs::PermissionsExt::from_mode(0o600),
+        )?;
         let handle = std::thread::spawn(move || -> Result<(), String> {
             let (mut stream, _) = listener.accept().map_err(|e| e.to_string())?;
             let mut reader =

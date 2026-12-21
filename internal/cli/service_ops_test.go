@@ -35,7 +35,15 @@ func TestServiceInstallReplacementFailures(t *testing.T) {
 		{name: "directory sync leaves absent agent stopped", failure: "directory sync", notLoaded: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			home := t.TempDir()
+			rawHome, err := os.MkdirTemp("/tmp", "cl-svc-")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(rawHome) })
+			home, err := filepath.EvalSymlinks(rawHome)
+			if err != nil {
+				t.Fatal(err)
+			}
 			bin := filepath.Join(home, "lease")
 			if err := os.WriteFile(bin, []byte("fixture executable"), 0o755); err != nil {
 				t.Fatal(err)

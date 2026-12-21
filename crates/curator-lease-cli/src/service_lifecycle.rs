@@ -139,11 +139,21 @@ pub fn parse_install(
             .to_owned()
     };
     let home = std::path::absolute(home).map_err(|_| "invalid home")?;
+    let explicit_state_dir = if f.contains_key("--state-dir") {
+        Some(PathBuf::from(get("--state-dir", "")))
+    } else {
+        None
+    };
+    let resolved_state_dir = curator_lease_server::storage::resolve_state_dir_for_home(
+        explicit_state_dir.as_deref(),
+        &home,
+    )
+    .map_err(|_| "invalid state directory or socket path")?;
     let mut s = ServiceSpec {
         label: LABEL.into(),
         plist_path: home.join("Library/LaunchAgents").join(PLIST_NAME),
         binary_path: home.join(".local/bin/curator-lease"),
-        state_dir: home.join(".curator").join("lease"),
+        state_dir: resolved_state_dir,
         listen: get("--listen", DEFAULT_LISTEN),
         auth_provider: get("--auth-provider", "seallink"),
         service_id: DEFAULT_SERVICE_ID.into(),
@@ -195,7 +205,6 @@ pub fn parse_install(
     s.listen = validate_loopback_listen(&s.listen)?;
     for (flag, target) in [
         ("--bin", &mut s.binary_path),
-        ("--state-dir", &mut s.state_dir),
         ("--plist", &mut s.plist_path),
     ] {
         if f.contains_key(flag) {

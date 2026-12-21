@@ -594,3 +594,299 @@ fn service_status_rpc_compatibility_is_explicit() {
         assert!(service_ops::is_lifecycle(&a));
     }
 }
+
+#[test]
+fn install_preserves_legacy_state_honors_env_and_rejects_writable_curator() -> TestResult {
+    let root = tempfile::Builder::new()
+        .prefix("cl-mig-")
+        .tempdir_in("/tmp")?;
+    let home = fs::canonicalize(root.path())?;
+    let bin = home.join(".local/bin/curator-lease");
+    fs::create_dir_all(bin.parent().ok_or("parent")?)?;
+    fs::write(&bin, b"#!/bin/sh\n")?;
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
+
+    // Seed a real legacy ~/.haligward-lease store containing an active lease & fencing history.
+    let legacy_dir = home.join(".haligward-lease");
+    let mut seed_daemon = std::process::Command::new(env!("CARGO_BIN_EXE_curator-lease"))
+        .args(["serve", "--state-dir", &legacy_dir.to_string_lossy()])
+        .env_remove("CURATOR_LEASE_STATE_DIR")
+        .env_remove("HALIGWARD_LEASE_STATE_DIR")
+        .env_remove("ARCHON_LEASE_STATE_DIR")
+        .env_remove("SWARMA_LEASE_STATE_DIR")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()?;
+    let legacy_sock = legacy_dir.join("service.sock");
+    for _ in 0..60 {
+        if legacy_sock.exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let run_legacy = |words: &[&str]| -> Result<Value, Box<dyn std::error::Error>> {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_curator-lease"))
+            .args(words)
+            .env("CURATOR_LEASE_STATE_DIR", &legacy_dir)
+            .env_remove("CURATOR_LEASE_URL")
+            .env_remove("HALIGWARD_LEASE_URL")
+            .env_remove("ARCHON_LEASE_URL")
+            .env_remove("SWARMA_LEASE_URL")
+            .output()?;
+        if !out.status.success() {
+            return Err(format!(
+                "cmd {words:?} failed: {} {}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            )
+            .into());
+        }
+        Ok(serde_json::from_slice(&out.stdout)?)
+    };
+    let seed_result = (|| -> TestResult {
+        run_legacy(&[
+            "resource",
+            "add",
+            "--tag",
+            "legacy.pool",
+            "--id",
+            "res-1",
+            "--mode",
+            "manual",
+            "--requester-id",
+            "seed-admin",
+            "--json",
+        ])?;
+        let granted = run_legacy(&[
+            "lease",
+            "request",
+            "--tag",
+            "legacy.pool",
+            "--duration",
+            "5m",
+            "--no-wait",
+            "--requester-id",
+            "seed-admin",
+            "--json",
+        ])?;
+        assert_eq!(granted["state"], "granted");
+        assert_eq!(granted["data"]["lease"]["fencing_token"], 1);
+        Ok(())
+    })();
+    let _ = seed_daemon.kill();
+    let _ = seed_daemon.wait();
+    seed_result?;
+
+    // Without --state-dir or CURATOR_LEASE_STATE_DIR, install reuses ~/.haligward-lease,
+    // preserving existing leases and fencing history.
+    let (spec, _, _) = parse_install(
+        &args(&["--dry-run", "--bin", &bin.to_string_lossy()]),
+        &home,
+        |_| false,
+    )
+    .map_err(String::from)?;
+    assert_eq!(spec.state_dir, legacy_dir);
+    let plist = render_service_plist(&spec).map_err(String::from)?;
+    assert!(plist.contains(&format!("<string>{}</string>", legacy_dir.display())));
+
+    // Subprocess dry-run honors CURATOR_LEASE_STATE_DIR override over account home.
+    let override_dir = home.join("override-state");
+    let dry = std::process::Command::new(env!("CARGO_BIN_EXE_curator-lease"))
+        .args([
+            "service",
+            "install",
+            "--dry-run",
+            "--allow-dev-path",
+            "--bin",
+            &bin.to_string_lossy(),
+        ])
+        .env("CURATOR_LEASE_STATE_DIR", &override_dir)
+        .env_remove("HALIGWARD_LEASE_STATE_DIR")
+        .output()?;
+    assert!(
+        dry.status.success(),
+        "dry-run failed: {}",
+        String::from_utf8_lossy(&dry.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&dry.stdout)
+            .contains(&format!("<string>{}</string>", override_dir.display()))
+    );
+
+    // Pre-existing group-writable ~/.curator fails closed in installer dry-run.
+    let fresh_root = tempfile::Builder::new()
+        .prefix("cl-cur-")
+        .tempdir_in("/tmp")?;
+    let fresh_home = fs::canonicalize(fresh_root.path())?;
+    let fresh_bin = fresh_home.join(".local/bin/curator-lease");
+    fs::create_dir_all(fresh_bin.parent().ok_or("parent")?)?;
+    fs::write(&fresh_bin, b"#!/bin/sh\n")?;
+    fs::set_permissions(&fresh_bin, fs::Permissions::from_mode(0o755))?;
+    let bad_curator = fresh_home.join(".curator");
+    fs::create_dir(&bad_curator)?;
+    fs::set_permissions(&bad_curator, fs::Permissions::from_mode(0o775))?;
+    assert!(
+        parse_install(
+            &args(&["--dry-run", "--bin", &fresh_bin.to_string_lossy()]),
+            &fresh_home,
+            |_| false,
+        )
+        .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn unix_client_honors_state_dir_env_and_legacy_fallback() -> TestResult {
+    let root = tempfile::Builder::new()
+        .prefix("cl-env-")
+        .tempdir_in("/tmp")?;
+    let state_dir = fs::canonicalize(root.path())?.join("state");
+    let mut daemon = std::process::Command::new(env!("CARGO_BIN_EXE_curator-lease"))
+        .args(["serve", "--state-dir", &state_dir.to_string_lossy()])
+        .env_remove("CURATOR_LEASE_STATE_DIR")
+        .env_remove("HALIGWARD_LEASE_STATE_DIR")
+        .env_remove("ARCHON_LEASE_STATE_DIR")
+        .env_remove("SWARMA_LEASE_STATE_DIR")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()?;
+    let sock = state_dir.join("service.sock");
+    for _ in 0..60 {
+        if sock.exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let check_env = |var: &str| -> TestResult {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_curator-lease"))
+            .args(["service", "status", "--json"])
+            .env_remove("CURATOR_LEASE_URL")
+            .env_remove("HALIGWARD_LEASE_URL")
+            .env_remove("ARCHON_LEASE_URL")
+            .env_remove("SWARMA_LEASE_URL")
+            .env_remove("CURATOR_LEASE_STATE_DIR")
+            .env_remove("HALIGWARD_LEASE_STATE_DIR")
+            .env_remove("ARCHON_LEASE_STATE_DIR")
+            .env_remove("SWARMA_LEASE_STATE_DIR")
+            .env(var, &state_dir)
+            .output()?;
+        assert!(
+            out.status.success(),
+            "{var} status failed: {} {}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v: Value = serde_json::from_slice(&out.stdout)?;
+        assert_eq!(v["op"], "service.status");
+        assert_eq!(v["state"], "ok");
+        Ok(())
+    };
+    let res1 = check_env("CURATOR_LEASE_STATE_DIR");
+    let res2 = check_env("HALIGWARD_LEASE_STATE_DIR");
+    let _ = daemon.kill();
+    let _ = daemon.wait();
+    res1?;
+    res2?;
+    Ok(())
+}
+
+#[test]
+fn legacy_default_session_cache_discovered_and_revoked_on_logout() -> TestResult {
+    let fixture = HttpFixture::new(|req| {
+        let auth = req.headers.get("authorization").map(String::as_str);
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/auth/me") => {
+                if auth == Some("Bearer slsso_legacy_token") {
+                    (
+                        200,
+                        json!({"sub":"sub-leg","name":"id/legacy","role":"admin","expires_at":4_000_000_000_i64}),
+                    )
+                } else {
+                    (401, json!({"code":"unauthenticated"}))
+                }
+            }
+            ("DELETE", "/v1/auth/session") => {
+                if auth == Some("Bearer slsso_legacy_token") {
+                    (200, json!({"ok":true}))
+                } else {
+                    (401, json!({"code":"unauthenticated"}))
+                }
+            }
+            _ => (404, json!({})),
+        }
+    })?;
+
+    let xdg_root = tempfile::Builder::new()
+        .prefix("cl-xdg-")
+        .tempdir_in("/tmp")?;
+    let xdg = fs::canonicalize(xdg_root.path())?;
+    let legacy_dir = xdg.join("haligward-lease");
+    fs::create_dir(&legacy_dir)?;
+    fs::set_permissions(&legacy_dir, fs::Permissions::from_mode(0o700))?;
+    let legacy_file = legacy_dir.join("sessions.json");
+    let key = session_cache_key(&fixture.url);
+    let legacy_doc = json!({
+        "schema": "haligward-lease-sessions/v1",
+        "sessions": {
+            key.clone(): {
+                "host_url": fixture.url,
+                "service_id": "curator-lease.local",
+                "sub": "sub-leg",
+                "name": "id/legacy",
+                "role": "admin",
+                "token": "slsso_legacy_token",
+                "expires_at": 4_000_000_000_i64
+            }
+        }
+    });
+    fs::write(&legacy_file, serde_json::to_vec_pretty(&legacy_doc)?)?;
+    fs::set_permissions(&legacy_file, fs::Permissions::from_mode(0o600))?;
+
+    let run_cli = |cli_args: &[&str]| -> Result<std::process::Output, Box<dyn std::error::Error>> {
+        Ok(
+            std::process::Command::new(env!("CARGO_BIN_EXE_curator-lease"))
+                .args(cli_args)
+                .env("XDG_CONFIG_HOME", &xdg)
+                .env_remove("CURATOR_LEASE_SESSION_FILE")
+                .env_remove("HALIGWARD_LEASE_SESSION_FILE")
+                .env_remove("ARCHON_LEASE_SESSION_FILE")
+                .env_remove("SWARMA_LEASE_SESSION_FILE")
+                .env_remove("CURATOR_LEASE_TOKEN")
+                .env_remove("HALIGWARD_LEASE_TOKEN")
+                .env_remove("ARCHON_LEASE_TOKEN")
+                .env_remove("SWARMA_LEASE_TOKEN")
+                .output()?,
+        )
+    };
+
+    // 1. Pre-cutover legacy default cache is discovered by auth status.
+    let status_out = run_cli(&["auth", "status", "--url", &fixture.url, "--json"])?;
+    assert!(
+        status_out.status.success(),
+        "status failed: {}",
+        String::from_utf8_lossy(&status_out.stderr)
+    );
+    let status_json: Value = serde_json::from_slice(&status_out.stdout)?;
+    assert_eq!(status_json["authenticated"], true);
+    assert_eq!(status_json["name"], "id/legacy");
+
+    // 2. Logout revokes the legacy session server-side (revoked:true) and clears the legacy file.
+    let logout_out = run_cli(&["auth", "logout", "--url", &fixture.url, "--json"])?;
+    assert!(
+        logout_out.status.success(),
+        "logout failed: {}",
+        String::from_utf8_lossy(&logout_out.stderr)
+    );
+    let logout_json: Value = serde_json::from_slice(&logout_out.stdout)?;
+    assert_eq!(logout_json["status"], "logged_out");
+    assert_eq!(logout_json["revoked"], true);
+    let after: Value = serde_json::from_slice(&fs::read(&legacy_file)?)?;
+    assert!(after["sessions"].get(&key).is_none());
+
+    // 3. Tampered legacy cache permissions (0644) fail closed on discovery/logout.
+    fs::set_permissions(&legacy_file, fs::Permissions::from_mode(0o644))?;
+    let bad_out = run_cli(&["auth", "status", "--url", &fixture.url, "--json"])?;
+    assert!(!bad_out.status.success());
+    Ok(())
+}

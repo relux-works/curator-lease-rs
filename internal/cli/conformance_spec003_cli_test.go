@@ -209,7 +209,15 @@ func TestConformanceSPEC003CLISessionAndAuthFlow(t *testing.T) {
 // Aqua LaunchAgent plist rendering, standalone binary & loopback validation
 // guards, mocked launchctl install/uninstall/status, and non-darwin refusal.
 func TestConformanceSPEC003ServiceLifecycle(t *testing.T) {
-	homeDir := t.TempDir()
+	rawHome, err := os.MkdirTemp("/tmp", "cl-c3-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(rawHome) })
+	homeDir, err := filepath.EvalSymlinks(rawHome)
+	if err != nil {
+		t.Fatal(err)
+	}
 	binDir := filepath.Join(homeDir, ".local", "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -353,5 +361,139 @@ func TestConformanceSPEC003ServiceLifecycle(t *testing.T) {
 	linuxDeps.goos = "linux"
 	if rc := runServiceCommand([]string{"install", "--bin", binPath}, "", "", &out, &errBuf, linuxDeps); rc == 0 {
 		t.Fatal("expected service install on linux to fail closed")
+	}
+
+	// 5. Legacy ~/.haligward-lease migration, CURATOR_LEASE_STATE_DIR override, and writable ~/.curator refusal.
+	for _, k := range []string{"CURATOR_LEASE_STATE_DIR", "HALIGWARD_LEASE_STATE_DIR", "ARCHON_LEASE_STATE_DIR", "SWARMA_LEASE_STATE_DIR"} {
+		t.Setenv(k, "")
+	}
+	legHomeRaw, err := os.MkdirTemp("/tmp", "cl-c3l-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(legHomeRaw) })
+	legHome, err := filepath.EvalSymlinks(legHomeRaw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyState := filepath.Join(legHome, ".haligward-lease")
+	if err := os.Mkdir(legacyState, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legDeps := deps
+	legDeps.userHome = func() (string, error) { return legHome, nil }
+	out.Reset()
+	errBuf.Reset()
+	if rc := runServiceCommand([]string{"install", "--dry-run", "--bin", binPath}, "", "", &out, &errBuf, legDeps); rc != 0 {
+		t.Fatalf("legacy install dry-run rc=%d err=%q", rc, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "<string>"+legacyState+"</string>") {
+		t.Fatalf("expected legacy state dir %s in plist:\n%s", legacyState, out.String())
+	}
+	envState := filepath.Join(legHome, "env-state")
+	t.Setenv("CURATOR_LEASE_STATE_DIR", envState)
+	out.Reset()
+	errBuf.Reset()
+	if rc := runServiceCommand([]string{"install", "--dry-run", "--bin", binPath}, "", "", &out, &errBuf, legDeps); rc != 0 {
+		t.Fatalf("env install dry-run rc=%d err=%q", rc, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "<string>"+envState+"</string>") {
+		t.Fatalf("expected env state dir %s in plist:\n%s", envState, out.String())
+	}
+	t.Setenv("CURATOR_LEASE_STATE_DIR", "")
+	badHomeRaw, err := os.MkdirTemp("/tmp", "cl-c3b-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(badHomeRaw) })
+	badHome, err := filepath.EvalSymlinks(badHomeRaw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badCurator := filepath.Join(badHome, ".curator")
+	if err := os.Mkdir(badCurator, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(badCurator, 0o775); err != nil {
+		t.Fatal(err)
+	}
+	badDeps := deps
+	badDeps.userHome = func() (string, error) { return badHome, nil }
+	out.Reset()
+	errBuf.Reset()
+	if rc := runServiceCommand([]string{"install", "--dry-run", "--bin", binPath}, "", "", &out, &errBuf, badDeps); rc == 0 {
+		t.Fatalf("expected writable ~/.curator parent to fail installer dry-run")
+	}
+}
+
+func TestLegacyDefaultSessionCacheLogoutRevokesAndClears(t *testing.T) {
+	var revoked bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Header.Get("Authorization") != "Bearer slsso_go_legacy" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/auth/me":
+			_ = json.NewEncoder(w).Encode(map[string]any{"sub": "sub-leg", "name": "id/legacy", "role": "admin", "expires_at": int64(4000000000)})
+		case r.Method == http.MethodDelete && r.URL.Path == "/v1/auth/session":
+			revoked = true
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	xdg := t.TempDir()
+	for _, k := range []string{"CURATOR_LEASE_SESSION_FILE", "HALIGWARD_LEASE_SESSION_FILE", "ARCHON_LEASE_SESSION_FILE", "SWARMA_LEASE_SESSION_FILE", "CURATOR_LEASE_TOKEN", "HALIGWARD_LEASE_TOKEN"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	legacyDir := filepath.Join(xdg, "haligward-lease")
+	if err := os.MkdirAll(legacyDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legacyFile := filepath.Join(legacyDir, "sessions.json")
+	doc := map[string]any{
+		"schema": "haligward-lease-sessions/v1",
+		"sessions": map[string]any{
+			sessionCacheKey(srv.URL): map[string]any{
+				"host_url":   srv.URL,
+				"service_id": "curator-lease.local",
+				"sub":        "sub-leg",
+				"name":       "id/legacy",
+				"role":       "admin",
+				"token":      "slsso_go_legacy",
+				"expires_at": int64(4000000000),
+			},
+		},
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyFile, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errBuf bytes.Buffer
+	if rc := RunAtURL([]string{"auth", "logout", "--json"}, &out, &errBuf, srv.URL, ""); rc != 0 {
+		t.Fatalf("legacy logout rc=%d out=%q err=%q", rc, out.String(), errBuf.String())
+	}
+	if !revoked {
+		t.Fatalf("expected server-side revocation call against legacy cached token")
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(out.Bytes(), &resp); err != nil || resp["revoked"] != true {
+		t.Fatalf("expected revoked=true, got %q", out.String())
+	}
+	after, err := LoadSessionCache(legacyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := after.Sessions[sessionCacheKey(srv.URL)]; exists {
+		t.Fatalf("expected legacy cache entry removed after logout")
 	}
 }

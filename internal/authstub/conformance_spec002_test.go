@@ -166,6 +166,48 @@ func TestC2_01_SignVerifyRoundTrip(t *testing.T) {
 	}
 }
 
+func TestC2_01_DefaultVerifierAcceptsCurrentAndLegacyIssuers(t *testing.T) {
+	v := mustVerifier(t, VerifierConfig{HMACSecret: testSecret})
+
+	current := baseIdentity()
+	current.Issuer = DefaultIssuer
+	curTok, err := SignHS256(current, testSecret, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := v.Verify(context.Background(), curTok); err != nil || got.Issuer != DefaultIssuer {
+		t.Fatalf("current default issuer failed: got=%+v err=%v", got, err)
+	}
+
+	legacy := baseIdentity()
+	legacy.Issuer = LegacyDefaultIssuer
+	legTok, err := SignHS256(legacy, testSecret, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := v.Verify(context.Background(), legTok); err != nil || got.Issuer != LegacyDefaultIssuer {
+		t.Fatalf("legacy default issuer failed: got=%+v err=%v", got, err)
+	}
+
+	unknown := baseIdentity()
+	unknown.Issuer = "untrusted-issuer"
+	unkTok, err := SignHS256(unknown, testSecret, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Verify(context.Background(), unkTok); !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("unknown issuer accepted: err=%v", err)
+	}
+
+	custom := mustVerifier(t, VerifierConfig{HMACSecret: testSecret, AllowedIssuers: []string{"custom-sso"}})
+	if _, err := custom.Verify(context.Background(), curTok); !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("custom allowlist accepted DefaultIssuer: err=%v", err)
+	}
+	if _, err := custom.Verify(context.Background(), legTok); !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("custom allowlist accepted LegacyDefaultIssuer: err=%v", err)
+	}
+}
+
 func minimalIdentity() Identity {
 	return Identity{
 		Subject:   "alice",

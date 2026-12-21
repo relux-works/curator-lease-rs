@@ -218,6 +218,7 @@ func runServeConfig(stderr io.Writer, config lease.Config) int {
 
 func parseServeConfig(args []string) (lease.Config, error) {
 	config := lease.Config{
+		StateDir:          lease.EnvStateDir(),
 		Callbacks:         map[string][]string{},
 		AuthProvider:      firstNonEmptyEnv("CURATOR_LEASE_AUTH_PROVIDER", "HALIGWARD_LEASE_AUTH_PROVIDER"),
 		SealLinkServiceID: firstNonEmptyEnv("CURATOR_LEASE_SEALLINK_SERVICE_ID", "HALIGWARD_LEASE_SEALLINK_SERVICE_ID"),

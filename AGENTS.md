@@ -14,7 +14,7 @@ This is the public repository for [Curator Lease](https://github.com/relux-works
 
 Curator Lease is a cross-machine resource leasing service. It exposes a local Unix socket and an HTTP/JSON API for clients on other machines. Pool policies must remain dynamic and support per-pool lease, wait, priority, and concurrency limits. Expiry and preemption actively trigger eviction hooks, including webhooks, Sanctuary notifications, and allowlisted callbacks.
 
-Every authenticated mutation and lease reservation is bound to an identity verified through SealLink SSO (`github.com/relux-works/seallink-sso/pkg/seallinksso` + `pkg/rbacadmin`, default when `--seallink-service-id` is configured) or the opt-in local JWS stub in `internal/authstub` (`authstub.IdentityVerifier`, `typ: "lease-auth-stub+jwt"`, default issuer `curator-lease-auth-stub`). Enforce `superadmin`/`admin`/`user`/`guest` SSO roles alongside the `admin`, `consumer`, and `watcher` pool RBAC roles.
+Every authenticated mutation and lease reservation is bound to an identity verified through SealLink SSO (`github.com/relux-works/seallink-sso/pkg/seallinksso` + `pkg/rbacadmin`, default when `--seallink-service-id` is configured) or the opt-in local JWS stub in `internal/authstub` (`authstub.IdentityVerifier`, `typ: "lease-auth-stub+jwt"`, default issuer `curator-lease-auth-stub`, with default verifier compatibility for legacy `haligward-lease-auth-stub` tokens when `--issuer` is unset). Enforce `superadmin`/`admin`/`user`/`guest` SSO roles alongside the `admin`, `consumer`, and `watcher` pool RBAC roles.
 
 ## Backwards-compatibility invariants
 

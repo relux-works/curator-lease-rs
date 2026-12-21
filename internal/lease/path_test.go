@@ -191,4 +191,47 @@ func TestDefaultStateDirPrefersCuratorAndFallsBackByMigrationOrder(t *testing.T)
 			t.Fatalf("expected symlinked .curator to be rejected")
 		}
 	})
+	t.Run("pre-existing writable curator parent fails closed", func(t *testing.T) {
+		for _, mode := range []os.FileMode{0o775, 0o777} {
+			home := shortTestDir(t)
+			curatorDir := filepath.Join(home, ".curator")
+			if err := os.Mkdir(curatorDir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(curatorDir, mode); err != nil {
+				t.Fatal(err)
+			}
+			stateDir := filepath.Join(curatorDir, "lease")
+			if err := checkDirectoryComponents(stateDir, true); ErrorCode(err) != "permissions_invalid" {
+				t.Fatalf("mode %04o checkDirectoryComponents code=%q want permissions_invalid", mode, ErrorCode(err))
+			}
+			if err := ensureStateDir(stateDir, uint32(os.Geteuid())); ErrorCode(err) != "permissions_invalid" {
+				t.Fatalf("mode %04o ensureStateDir code=%q want permissions_invalid", mode, ErrorCode(err))
+			}
+			if err := ValidateInstallStateDir(stateDir, uint32(os.Geteuid())); ErrorCode(err) != "permissions_invalid" {
+				t.Fatalf("mode %04o ValidateInstallStateDir code=%q want permissions_invalid", mode, ErrorCode(err))
+			}
+		}
+	})
+	t.Run("state dir env override precedence", func(t *testing.T) {
+		for _, k := range []string{"CURATOR_LEASE_STATE_DIR", "HALIGWARD_LEASE_STATE_DIR", "ARCHON_LEASE_STATE_DIR", "SWARMA_LEASE_STATE_DIR"} {
+			t.Setenv(k, "")
+		}
+		override := filepath.Join(shortTestDir(t), "env-state")
+		legacy := filepath.Join(shortTestDir(t), "legacy-env")
+		t.Setenv("HALIGWARD_LEASE_STATE_DIR", legacy)
+		got, err := ResolveStateDir("", "")
+		if err != nil || got != legacy {
+			t.Fatalf("ResolveStateDir legacy env=%q err=%v want %q", got, err, legacy)
+		}
+		t.Setenv("CURATOR_LEASE_STATE_DIR", override)
+		got, err = ResolveStateDir("", "")
+		if err != nil || got != override {
+			t.Fatalf("ResolveStateDir curator env=%q err=%v want %q", got, err, override)
+		}
+		sock, err := DefaultSocketPath()
+		if err != nil || sock != filepath.Join(override, "service.sock") {
+			t.Fatalf("DefaultSocketPath=%q err=%v want %q", sock, err, filepath.Join(override, "service.sock"))
+		}
+	})
 }

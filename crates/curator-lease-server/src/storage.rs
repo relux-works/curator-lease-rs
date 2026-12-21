@@ -18,6 +18,31 @@ fn unsafe_path() -> StoreError {
     StoreError::Startup("unsafe_state_path".to_owned())
 }
 
+/// Resolve the configured `CURATOR_LEASE_STATE_DIR` (or legacy fallback) override.
+pub fn env_state_dir() -> Option<String> {
+    curator_lease_wire::first_non_empty_env(&[
+        "CURATOR_LEASE_STATE_DIR",
+        "HALIGWARD_LEASE_STATE_DIR",
+        "ARCHON_LEASE_STATE_DIR",
+        "SWARMA_LEASE_STATE_DIR",
+    ])
+}
+
+/// Canonical state-directory resolver shared by daemon startup, Unix clients, and
+/// LaunchAgent installation: explicit path > env override > legacy/default home dir.
+pub fn resolve_state_dir_for_home(explicit: Option<&Path>, home: &Path) -> Result<PathBuf> {
+    if let Some(path) = explicit.filter(|path| !path.as_os_str().is_empty()) {
+        return absolute(path);
+    }
+    if let Some(value) = env_state_dir() {
+        return absolute(Path::new(&value));
+    }
+    if home.as_os_str().is_empty() {
+        return Err(unsafe_path());
+    }
+    default_state_dir(home)
+}
+
 /// Select the configured directory, environment override, or the first existing
 /// state directory in compatibility order. The account database is the only
 /// source of the default home directory.
@@ -32,21 +57,13 @@ pub fn resolve_state_dir(config: &ServerConfig) -> Result<PathBuf> {
     {
         return absolute(path);
     }
-    if let Some(value) = curator_lease_wire::first_non_empty_env(&[
-        "CURATOR_LEASE_STATE_DIR",
-        "HALIGWARD_LEASE_STATE_DIR",
-        "ARCHON_LEASE_STATE_DIR",
-        "SWARMA_LEASE_STATE_DIR",
-    ]) {
+    if let Some(value) = env_state_dir() {
         return absolute(Path::new(&value));
     }
     let account = User::from_uid(Uid::effective())
         .map_err(|_| unsafe_path())?
         .ok_or_else(unsafe_path)?;
-    if account.dir.as_os_str().is_empty() {
-        return Err(unsafe_path());
-    }
-    default_state_dir(&account.dir)
+    resolve_state_dir_for_home(None, &account.dir)
 }
 
 /// Select the preferred `~/.curator/lease` or a legacy directory without

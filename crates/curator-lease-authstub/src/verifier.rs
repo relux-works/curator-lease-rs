@@ -13,8 +13,8 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 use crate::{
-    AuthStubError, DEFAULT_STUB_ISSUER, Ed25519KeyRing, IdentityVerifier, MIN_HMAC_SECRET_BYTES,
-    VerifiedIdentity,
+    AuthStubError, DEFAULT_STUB_ISSUER, Ed25519KeyRing, IdentityVerifier, LEGACY_STUB_ISSUER,
+    MIN_HMAC_SECRET_BYTES, VerifiedIdentity,
     jws::{JwsAlg, hmac_tag, parse_compact},
     validate_issuer, validate_key_id,
 };
@@ -50,7 +50,10 @@ impl MultiKeyJwsVerifier {
             return Err(AuthStubError::InvalidKey);
         }
         let allowed_issuers = if allowed_issuers.is_empty() {
-            BTreeSet::from([DEFAULT_STUB_ISSUER.to_owned()])
+            BTreeSet::from([
+                DEFAULT_STUB_ISSUER.to_owned(),
+                LEGACY_STUB_ISSUER.to_owned(),
+            ])
         } else {
             allowed_issuers.iter().cloned().collect()
         };

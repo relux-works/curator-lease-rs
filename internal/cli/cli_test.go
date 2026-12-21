@@ -1097,3 +1097,23 @@ func TestBootstrapAdminFlagAugmentsEnvironment(t *testing.T) {
 		t.Fatalf("bootstrap admins=%v want %v", config.BootstrapAdmins, want)
 	}
 }
+
+func TestServeConfigHonorsStateDirEnvPrecedence(t *testing.T) {
+	for _, key := range []string{"CURATOR_LEASE_STATE_DIR", "HALIGWARD_LEASE_STATE_DIR", "ARCHON_LEASE_STATE_DIR", "SWARMA_LEASE_STATE_DIR"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("HALIGWARD_LEASE_STATE_DIR", "/tmp/hl-state")
+	cfg, err := parseServeConfig(nil)
+	if err != nil || cfg.StateDir != "/tmp/hl-state" {
+		t.Fatalf("legacy env state dir=%q err=%v", cfg.StateDir, err)
+	}
+	t.Setenv("CURATOR_LEASE_STATE_DIR", "/tmp/cl-state")
+	cfg, err = parseServeConfig(nil)
+	if err != nil || cfg.StateDir != "/tmp/cl-state" {
+		t.Fatalf("curator env state dir=%q err=%v", cfg.StateDir, err)
+	}
+	cfg, err = parseServeConfig([]string{"--state-dir", "/tmp/flag-state"})
+	if err != nil || cfg.StateDir != "/tmp/flag-state" {
+		t.Fatalf("explicit flag state dir=%q err=%v", cfg.StateDir, err)
+	}
+}

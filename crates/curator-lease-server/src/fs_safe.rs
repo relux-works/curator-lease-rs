@@ -64,8 +64,19 @@ fn check_directory(dir: File, uid: u32) -> io::Result<File> {
     Ok(dir)
 }
 
-fn is_curator_lease_root(parent: &Path, name: &OsStr) -> bool {
+pub(crate) fn is_curator_lease_root(parent: &Path, name: &OsStr) -> bool {
     name == OsStr::new("lease") && parent.file_name() == Some(OsStr::new(".curator"))
+}
+
+pub(crate) fn check_curator_parent(dir: &File, uid: u32) -> io::Result<()> {
+    let meta = dir.metadata()?;
+    if meta.uid() != uid {
+        return Err(invalid());
+    }
+    if meta.mode() & 0o022 != 0 {
+        return Err(io::Error::other("permissions_invalid"));
+    }
+    Ok(())
 }
 
 fn ensure_curator_parent(parent: &Path, uid: u32) -> io::Result<File> {
@@ -82,13 +93,7 @@ fn ensure_curator_parent(parent: &Path, uid: u32) -> io::Result<File> {
         }
         result => result?.into(),
     };
-    let meta = dir.metadata()?;
-    if meta.uid() != uid {
-        return Err(invalid());
-    }
-    if meta.mode() & 0o022 != 0 {
-        return Err(io::Error::other("permissions_invalid"));
-    }
+    check_curator_parent(&dir, uid)?;
     Ok(dir)
 }
 
@@ -97,7 +102,12 @@ fn ensure_curator_parent(parent: &Path, uid: u32) -> io::Result<File> {
 pub(crate) fn ensure_private_dir(path: &Path, uid: u32) -> io::Result<File> {
     let (parent_path, name) = parent_leaf(path)?;
     let parent = match open_dir_no_symlinks(parent_path) {
-        Ok(dir) => dir,
+        Ok(dir) => {
+            if is_curator_lease_root(parent_path, name) {
+                check_curator_parent(&dir, uid)?;
+            }
+            dir
+        }
         Err(e)
             if e.kind() == io::ErrorKind::NotFound && is_curator_lease_root(parent_path, name) =>
         {

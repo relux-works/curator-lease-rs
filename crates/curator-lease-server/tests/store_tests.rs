@@ -65,6 +65,46 @@ fn state_directory_order_and_permissions() -> Result<(), Box<dyn std::error::Err
         )
         .is_err()
     );
+
+    // Pre-existing group/world-writable ~/.curator fails closed identically to creation
+    // across both daemon startup (ensure_state_dir) and installer path validation.
+    for bad_mode in [0o775, 0o777] {
+        let bad_root = tempfile::Builder::new()
+            .prefix("cl-bad-parent-")
+            .tempdir_in("/tmp")?;
+        let bad_home = fs::canonicalize(bad_root.path())?;
+        let curator_dir = bad_home.join(".curator");
+        fs::create_dir(&curator_dir)?;
+        fs::set_permissions(&curator_dir, fs::Permissions::from_mode(bad_mode))?;
+        let state_dir = curator_dir.join("lease");
+        assert!(matches!(
+            ensure_state_dir(&state_dir, Uid::effective().as_raw()),
+            Err(curator_lease_server::StoreError::Startup(ref code)) if code == "permissions_invalid"
+        ));
+        let val_err = curator_lease_server::unix_server::validate_paths(
+            &state_dir.join("service.sock"),
+            &state_dir,
+        )
+        .err()
+        .ok_or("expected validate_paths to reject writable .curator parent")?;
+        assert_eq!(val_err.to_string(), "permissions_invalid");
+    }
+
+    // Pre-existing owner-writable-only 0755 ~/.curator is accepted while lease/ remains 0700.
+    let ok_root = tempfile::Builder::new()
+        .prefix("cl-ok-parent-")
+        .tempdir_in("/tmp")?;
+    let ok_home = fs::canonicalize(ok_root.path())?;
+    let ok_curator = ok_home.join(".curator");
+    fs::create_dir(&ok_curator)?;
+    fs::set_permissions(&ok_curator, fs::Permissions::from_mode(0o755))?;
+    let ok_state = ok_curator.join("lease");
+    curator_lease_server::unix_server::validate_paths(&ok_state.join("service.sock"), &ok_state)?;
+    ensure_state_dir(&ok_state, Uid::effective().as_raw())?;
+    assert_eq!(
+        fs::metadata(&ok_state)?.permissions().mode() & 0o7777,
+        0o700
+    );
     Ok(())
 }
 

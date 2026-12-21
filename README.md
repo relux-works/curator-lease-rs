@@ -110,7 +110,7 @@ curator-lease auth logout
 
 ### Opt-In Local JWS Stub (`--auth-provider stub|dual`)
 
-For isolated tests or deployments without SealLink SSO, HTTP endpoints can authenticate signed compact JWS tokens (`typ: "lease-auth-stub+jwt"`, `EdDSA`/`HS256`, default issuer `curator-lease-auth-stub`) behind `authstub.IdentityVerifier`. Unix sockets preserve local same-UID compatibility by default and enforce identity tokens when `--rbac-enforce` is passed or when `auth_token` is supplied.
+For isolated tests or deployments without SealLink SSO, HTTP endpoints can authenticate signed compact JWS tokens (`typ: "lease-auth-stub+jwt"`, `EdDSA`/`HS256`, default issuer `curator-lease-auth-stub`; default verifier allowlist accepts both `curator-lease-auth-stub` and legacy `haligward-lease-auth-stub` unless `--issuer` is explicitly configured) behind `authstub.IdentityVerifier`. Unix sockets preserve local same-UID compatibility by default and enforce identity tokens when `--rbac-enforce` is passed or when `auth_token` is supplied.
 
 Three pool RBAC roles are enforced globally (`*`) or per resource scope (`tag:<tag>`, `prefix:<prefix>`, or `role:<profile>`):
 

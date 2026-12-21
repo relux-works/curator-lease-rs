@@ -148,15 +148,51 @@ pub fn save_session_cache(path: &Path, cache: &SessionCache) -> std::io::Result<
     open_session_file_at(&dir, leaf)?;
     atomic_write_at(&dir, leaf, &raw, Mode::RUSR | Mode::WUSR)
 }
+fn using_default_cache_location(explicit: &str) -> bool {
+    explicit.trim().is_empty() && crate::cli::env_value("SESSION_FILE").is_empty()
+}
+pub fn legacy_session_cache_path() -> PathBuf {
+    if let Some(xdg) = curator_lease_wire::first_non_empty_env(&["XDG_CONFIG_HOME"]) {
+        return PathBuf::from(xdg).join("haligward-lease/sessions.json");
+    }
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .or_else(|| crate::launch_agent::system_home().ok())
+        .unwrap_or_default();
+    home.join(".config/haligward-lease/sessions.json")
+}
+fn find_active_session(path: &Path, url: &str, now: i64) -> std::io::Result<Option<CachedSession>> {
+    Ok(load_session_cache(path)?
+        .sessions
+        .remove(&session_cache_key(url))
+        .filter(|s| !s.token.trim().is_empty() && (s.expires_at <= 0 || now < s.expires_at)))
+}
+fn remove_session_at(path: &Path, url: &str) -> std::io::Result<()> {
+    if !check_session_file(path)? {
+        return Ok(());
+    }
+    let mut cache = load_session_cache(path)?;
+    if cache.sessions.remove(&session_cache_key(url)).is_some() {
+        save_session_cache(path, &cache)?;
+    }
+    Ok(())
+}
 pub fn load_cached_session(
     explicit: &str,
     url: &str,
     now: i64,
 ) -> std::io::Result<Option<CachedSession>> {
-    Ok(load_session_cache(&session_cache_path(explicit))?
-        .sessions
-        .remove(&session_cache_key(url))
-        .filter(|s| !s.token.trim().is_empty() && (s.expires_at <= 0 || now < s.expires_at)))
+    let primary = session_cache_path(explicit);
+    if let Some(session) = find_active_session(&primary, url, now)? {
+        return Ok(Some(session));
+    }
+    if using_default_cache_location(explicit) {
+        let legacy = legacy_session_cache_path();
+        if legacy != primary {
+            return find_active_session(&legacy, url, now);
+        }
+    }
+    Ok(None)
 }
 pub fn save_cached_session(
     explicit: &str,
@@ -171,16 +207,25 @@ pub fn save_cached_session(
         entry.updated_at = now_unix();
     }
     cache.sessions.insert(session_cache_key(url), entry);
-    save_session_cache(&path, &cache)
+    save_session_cache(&path, &cache)?;
+    if using_default_cache_location(explicit) {
+        let legacy = legacy_session_cache_path();
+        if legacy != path {
+            remove_session_at(&legacy, url)?;
+        }
+    }
+    Ok(())
 }
 pub fn delete_cached_session(explicit: &str, url: &str) -> std::io::Result<()> {
     let path = session_cache_path(explicit);
-    if !check_session_file(&path)? {
-        return Ok(());
+    remove_session_at(&path, url)?;
+    if using_default_cache_location(explicit) {
+        let legacy = legacy_session_cache_path();
+        if legacy != path {
+            remove_session_at(&legacy, url)?;
+        }
     }
-    let mut cache = load_session_cache(&path)?;
-    cache.sessions.remove(&session_cache_key(url));
-    save_session_cache(&path, &cache)
+    Ok(())
 }
 pub fn format_superadmin_warning(s: &CachedSession, now: i64) -> String {
     if !s.role.trim().eq_ignore_ascii_case("superadmin") {

@@ -100,17 +100,9 @@ func startWithSocketRemoval(config Config, removeSocket func(string) error) (*Se
 	if _, err := readClockSample(clock); err != nil {
 		return nil, errClockUnavailable
 	}
-	stateDir := config.StateDir
-	if stateDir == "" {
-		home, err := homeForUID(uid)
-		if err != nil {
-			return nil, errUnsafePath
-		}
-		stateDir = defaultStateDir(home)
-	}
-	stateDir, err = filepath.Abs(stateDir)
+	stateDir, err := ResolveStateDir(config.StateDir, "")
 	if err != nil {
-		return nil, errUnsafePath
+		return nil, err
 	}
 	socketPath := config.SocketPath
 	if socketPath == "" {
@@ -497,14 +489,89 @@ func RunDefault(ctx context.Context) error {
 	return server.Serve(ctx)
 }
 
+func EnvStateDir() string {
+	for _, key := range []string{
+		"CURATOR_LEASE_STATE_DIR",
+		"HALIGWARD_LEASE_STATE_DIR",
+		"ARCHON_LEASE_STATE_DIR",
+		"SWARMA_LEASE_STATE_DIR",
+	} {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// ResolveStateDir resolves the canonical state directory in order:
+// explicit flag > CURATOR_LEASE_STATE_DIR (with legacy fallbacks) > account-home
+// migration order (~/.curator/lease > ~/.haligward-lease > ~/.archon-lease > ~/.swarma-lease).
+func ResolveStateDir(explicit, home string) (string, error) {
+	if trimmed := strings.TrimSpace(explicit); trimmed != "" {
+		abs, err := filepath.Abs(trimmed)
+		if err != nil {
+			return "", errUnsafePath
+		}
+		return abs, nil
+	}
+	if envDir := EnvStateDir(); envDir != "" {
+		abs, err := filepath.Abs(envDir)
+		if err != nil {
+			return "", errUnsafePath
+		}
+		return abs, nil
+	}
+	if home == "" {
+		var err error
+		home, err = DefaultHomeDir()
+		if err != nil {
+			return "", err
+		}
+	}
+	abs, err := filepath.Abs(defaultStateDir(home))
+	if err != nil {
+		return "", errUnsafePath
+	}
+	return abs, nil
+}
+
+// ValidateInstallStateDir enforces path-component, socket-length, and existing
+// `.curator` parent ownership/mode checks before LaunchAgent install/dry-run.
+func ValidateInstallStateDir(stateDir string, uid uint32) error {
+	abs, err := filepath.Abs(stateDir)
+	if err != nil {
+		return errUnsafePath
+	}
+	if socketPathTooLong(filepath.Join(abs, "service.sock")) {
+		return errSocketPathTooLong
+	}
+	if err := checkDirectoryComponents(abs, true); err != nil {
+		return err
+	}
+	if isCuratorLeaseDir(abs) {
+		parent := filepath.Dir(abs)
+		if _, err := os.Lstat(parent); err == nil {
+			if err := checkCuratorParent(parent, uid); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return errUnsafePath
+		}
+	}
+	return nil
+}
+
 func DefaultSocketPath() (string, error) {
-	home, err := DefaultHomeDir()
+	stateDir, err := ResolveStateDir("", "")
 	if err != nil {
 		return "", err
 	}
-	path := defaultSocketPath(home)
+	path := filepath.Join(stateDir, "service.sock")
 	if socketPathTooLong(path) {
 		return "", errSocketPathTooLong
+	}
+	if err := checkDirectoryComponents(stateDir, true); err != nil {
+		return "", err
 	}
 	return path, nil
 }
@@ -554,6 +621,21 @@ func isCuratorLeaseDir(path string) bool {
 	return filepath.Base(path) == "lease" && filepath.Base(filepath.Dir(path)) == ".curator"
 }
 
+func checkCuratorParent(parent string, uid uint32) error {
+	pInfo, err := os.Lstat(parent)
+	if err != nil || pInfo.Mode()&os.ModeSymlink != 0 || !pInfo.IsDir() {
+		return errUnsafePath
+	}
+	pStat, ok := pInfo.Sys().(*syscall.Stat_t)
+	if !ok || pStat.Uid != uid {
+		return errUnsafePath
+	}
+	if pInfo.Mode().Perm()&0o022 != 0 {
+		return errBadMode
+	}
+	return nil
+}
+
 func socketPathCapacity() int {
 	switch runtime.GOOS {
 	case "darwin":
@@ -586,6 +668,7 @@ func checkDirectoryComponents(path string, allowMissingLeaf bool) error {
 		return nil
 	}
 	components := strings.Split(relative, string(os.PathSeparator))
+	uid := uint32(os.Geteuid())
 	for index, component := range components {
 		current = filepath.Join(current, component)
 		info, err := os.Lstat(current)
@@ -600,6 +683,11 @@ func checkDirectoryComponents(path string, allowMissingLeaf bool) error {
 		if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 			return errUnsafePath
 		}
+		if index == len(components)-2 && component == ".curator" && components[len(components)-1] == "lease" {
+			if err := checkCuratorParent(current, uid); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -613,29 +701,21 @@ func homeForUID(uid int) (string, error) {
 }
 
 func ensureStateDir(path string, uid uint32) error {
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		if isCuratorLeaseDir(path) {
-			parent := filepath.Dir(path)
-			if _, pErr := os.Lstat(parent); errors.Is(pErr, os.ErrNotExist) {
-				if mkErr := os.Mkdir(parent, 0700); mkErr != nil && !errors.Is(mkErr, os.ErrExist) {
-					return errUnsafePath
-				}
-				pInfo, pStatErr := os.Lstat(parent)
-				if pStatErr != nil || pInfo.Mode()&os.ModeSymlink != 0 || !pInfo.IsDir() {
-					return errUnsafePath
-				}
-				pStat, ok := pInfo.Sys().(*syscall.Stat_t)
-				if !ok || pStat.Uid != uid {
-					return errUnsafePath
-				}
-				if pInfo.Mode().Perm()&0o022 != 0 {
-					return errBadMode
-				}
-			} else if pErr != nil {
+	if isCuratorLeaseDir(path) {
+		parent := filepath.Dir(path)
+		if _, pErr := os.Lstat(parent); errors.Is(pErr, os.ErrNotExist) {
+			if mkErr := os.Mkdir(parent, 0700); mkErr != nil && !errors.Is(mkErr, os.ErrExist) {
 				return errUnsafePath
 			}
+		} else if pErr != nil {
+			return errUnsafePath
 		}
+		if err := checkCuratorParent(parent, uid); err != nil {
+			return err
+		}
+	}
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
 		if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 			return errUnsafePath
 		}

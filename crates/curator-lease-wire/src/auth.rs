@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::grammar::{valid_request_id, valid_short_id};
 
 pub const DEFAULT_STUB_ISSUER: &str = "curator-lease-auth-stub";
+pub const LEGACY_STUB_ISSUER: &str = "haligward-lease-auth-stub";
 pub const STUB_TOKEN_TYPE: &str = "lease-auth-stub+jwt";
 pub const MAX_CLOCK_SKEW_SECS: i64 = 30;
 

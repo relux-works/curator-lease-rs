@@ -154,6 +154,53 @@ fn c2_01_sign_verify_round_trip() -> TestResult {
 }
 
 #[test]
+fn c2_01_default_verifier_accepts_current_and_legacy_stub_issuers() -> TestResult {
+    let default_verifier = verifier(Some(SECRET), &BTreeMap::new(), None, &[])?;
+
+    // Canonical current issuer token verifies.
+    let mut current = base_identity();
+    current.iss = DEFAULT_STUB_ISSUER.into();
+    assert_eq!(
+        default_verifier
+            .verify_token(&sign_hs(&current)?)?
+            .into_identity()
+            .iss,
+        DEFAULT_STUB_ISSUER
+    );
+
+    // Pre-cutover legacy SPEC-002 issuer token also verifies under default allowlist.
+    let mut legacy = base_identity();
+    legacy.iss = LEGACY_STUB_ISSUER.into();
+    assert_eq!(
+        default_verifier
+            .verify_token(&sign_hs(&legacy)?)?
+            .into_identity()
+            .iss,
+        LEGACY_STUB_ISSUER
+    );
+
+    // Unknown issuer still fails closed.
+    let mut foreign = base_identity();
+    foreign.iss = "untrusted-issuer".into();
+    rejected(&default_verifier, &sign_hs(&foreign)?);
+
+    // Explicit --issuer allowlist overrides both default issuers strictly.
+    let custom = verifier(Some(SECRET), &BTreeMap::new(), None, &["custom-sso".into()])?;
+    rejected(&custom, &sign_hs(&current)?);
+    rejected(&custom, &sign_hs(&legacy)?);
+    let mut custom_id = base_identity();
+    custom_id.iss = "custom-sso".into();
+    assert_eq!(
+        custom
+            .verify_token(&sign_hs(&custom_id)?)?
+            .into_identity()
+            .iss,
+        "custom-sso"
+    );
+    Ok(())
+}
+
+#[test]
 fn c2_01_eddsa_kidless_requires_default_key() -> TestResult {
     let (key, public) = generate_ed25519_keypair()?;
     let v = verifier(None, &BTreeMap::from([("k1".into(), public)]), None, &[])?;
