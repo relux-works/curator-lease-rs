@@ -98,6 +98,14 @@ func (s *Store) Acquire(in AcquireInput) (string, map[string]any, string) {
 				state = "granted"
 			case "refused":
 				state, code = "error", stringValue(old.OutcomeCode)
+				if code == "duration_exceeds_max" {
+					policy, err := effectivePoolPolicy(tx, old.Tag, old.Class)
+					if err != nil {
+						return err
+					}
+					data["max_duration"] = formatCLIDuration(policy.maxLeaseNS)
+					data["max_duration_ns"] = policy.maxLeaseNS
+				}
 			case "released", "expired", "evicted":
 				state, code = "error", stringValue(old.OutcomeCode)
 			case "queued":
@@ -123,7 +131,12 @@ func (s *Store) Acquire(in AcquireInput) (string, map[string]any, string) {
 			maxDuration, maxWait = policy.maxLeaseNS, policy.maxWaitNS
 		}
 		if in.DurationNS > maxDuration {
-			return s.refuse(tx, in, sample, "duration_exceeds_max", &state, &code, &data)
+			if err := s.refuse(tx, in, sample, "duration_exceeds_max", &state, &code, &data); err != nil {
+				return err
+			}
+			data["max_duration"] = formatCLIDuration(maxDuration)
+			data["max_duration_ns"] = maxDuration
+			return nil
 		}
 		if in.WaitMode == "wait" && *in.WaitTimeoutNS > maxWait {
 			return s.refuse(tx, in, sample, "wait_exceeds_max", &state, &code, &data)

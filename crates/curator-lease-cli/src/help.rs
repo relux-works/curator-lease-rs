@@ -192,7 +192,8 @@ Usage:
   curator-lease lease release --id <lease-id> --json
 
 Flags:
-  --id <lease-id>         Active lease ID (32 lowercase hex chars) (required)
+  --id <lease-id>         Active lease ID (32 lowercase hex chars) (required; alias: --lease-id)
+  --lease-id <lease-id>   Alias for --id (mutually exclusive with --id)
   --json                  Emit canonical JSON response envelope (required)
 ";
 
@@ -444,6 +445,7 @@ Common flags:
   --seallink-registry <url>          SealLink registry base URL
   --seallink-bootstrap-superadmin <s> Bootstrap SealLink superadmin (repeatable)
   --bootstrap-admin <s>              Bootstrap local RBAC admin (repeatable)
+  --sanctuary-bin <path|name>        Explicit session-host binary (default lookup: curator-host > curator-sanctuary > haligward-sanctuary > archon-sanctuary)
   --callback <name=/abs/path>        Allowlisted eviction callback (repeatable)
 ";
 

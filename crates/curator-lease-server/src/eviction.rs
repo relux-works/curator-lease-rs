@@ -248,7 +248,8 @@ async fn deliver(
                 .clone()
                 .filter(|s| !s.is_empty())
                 .or_else(|| {
-                    find_binary("curator-sanctuary")
+                    find_binary("curator-host")
+                        .or_else(|| find_binary("curator-sanctuary"))
                         .or_else(|| find_binary("haligward-sanctuary"))
                         .or_else(|| find_binary("archon-sanctuary"))
                 });

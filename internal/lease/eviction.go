@@ -196,12 +196,11 @@ func (s *Server) deliverEvictionTarget(channel, target string, notice EvictionNo
 		}
 		binary := s.config.SanctuaryBin
 		if binary == "" {
-			binary, _ = exec.LookPath("curator-sanctuary")
-			if binary == "" {
-				binary, _ = exec.LookPath("haligward-sanctuary")
-			}
-			if binary == "" {
-				binary, _ = exec.LookPath("archon-sanctuary")
+			for _, candidate := range []string{"curator-host", "curator-sanctuary", "haligward-sanctuary", "archon-sanctuary"} {
+				if found, err := exec.LookPath(candidate); err == nil && found != "" {
+					binary = found
+					break
+				}
 			}
 			if binary == "" {
 				return "failed", 1, stringPtr("unconfigured")

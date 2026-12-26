@@ -1,6 +1,7 @@
 package lease
 
 import (
+	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -8,6 +9,25 @@ import (
 
 	"github.com/relux-works/curator-lease-rs/internal/sqlite"
 )
+
+func formatCLIDuration(ns int64) string {
+	for _, u := range []struct {
+		unit   int64
+		suffix string
+	}{
+		{3_600_000_000_000, "h"},
+		{60_000_000_000, "m"},
+		{1_000_000_000, "s"},
+		{1_000_000, "ms"},
+		{1_000, "us"},
+		{1, "ns"},
+	} {
+		if ns > 0 && ns%u.unit == 0 {
+			return fmt.Sprintf("%d%s", ns/u.unit, u.suffix)
+		}
+	}
+	return fmt.Sprintf("%dns", ns)
+}
 
 type poolPolicy struct {
 	maxLeaseNS          int64

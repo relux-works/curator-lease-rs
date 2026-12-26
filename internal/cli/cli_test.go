@@ -125,8 +125,17 @@ func withTestRequesterID(args []string) []string {
 
 func assertStoredRequestRefusal(t *testing.T, socket string, code int, got result, wantExit int, wantCode, wantID string) {
 	t.Helper()
-	if code != wantExit || got.State != "error" || got.Code != wantCode || got.RequestID != wantID || len(got.Data) != 3 {
-		t.Fatalf("stored refusal = (%d,%#v), want exit=%d code=%s key=%q and request-result data", code, got, wantExit, wantCode, wantID)
+	wantLen := 3
+	if wantCode == "duration_exceeds_max" {
+		wantLen = 5
+	}
+	if code != wantExit || got.State != "error" || got.Code != wantCode || got.RequestID != wantID || len(got.Data) != wantLen {
+		t.Fatalf("stored refusal = (%d,%#v), want exit=%d code=%s key=%q and %d data fields", code, got, wantExit, wantCode, wantID, wantLen)
+	}
+	if wantCode == "duration_exceeds_max" {
+		if got.Data["max_duration"] != "20m" || got.Data["max_duration_ns"] != float64(20*time.Minute) {
+			t.Fatalf("duration refusal hints = %#v, want max_duration=20m and max_duration_ns=%d", got.Data, int64(20*time.Minute))
+		}
 	}
 	request, ok := got.Data["request"].(map[string]any)
 	if !ok || request["request_id"] != wantID || request["state"] != "refused" || request["outcome_code"] != wantCode || got.Data["lease"] != nil || got.Data["resource"] != nil {
@@ -1115,5 +1124,49 @@ func TestServeConfigHonorsStateDirEnvPrecedence(t *testing.T) {
 	cfg, err = parseServeConfig([]string{"--state-dir", "/tmp/flag-state"})
 	if err != nil || cfg.StateDir != "/tmp/flag-state" {
 		t.Fatalf("explicit flag state dir=%q err=%v", cfg.StateDir, err)
+	}
+}
+
+func TestLeaseReleaseAliasAndPositionalHint(t *testing.T) {
+	_, socket := startFixture(t)
+	if code, got := runJSON(t, socket, "resource", "add", "--tag", "qa.rel", "--id", "rel-01", "--mode", "manual", "--json"); code != 0 || got.State != "added" {
+		t.Fatalf("add resource = (%d, %#v)", code, got)
+	}
+	acqCode, acq := runJSON(t, socket, "lease", "request", "--tag", "qa.rel", "--duration", "30s", "--no-wait", "--request-id", "rel-req", "--json")
+	if acqCode != 0 || acq.State != "granted" {
+		t.Fatalf("acquire = (%d, %#v)", acqCode, acq)
+	}
+	leaseID := acq.Data["lease"].(map[string]any)["id"].(string)
+
+	// Positional ID emits exit 2 + static hint and never reflects the positional argument.
+	var out, errBuf bytes.Buffer
+	posCode := RunAtSocket([]string{"lease", "release", "secret-positional-id", "--json"}, &out, &errBuf, socket)
+	if posCode != 2 || errBuf.Len() != 0 || strings.Contains(out.String(), "secret-positional-id") {
+		t.Fatalf("positional release = (%d, stdout=%q, stderr=%q)", posCode, out.String(), errBuf.String())
+	}
+	var posResp result
+	if err := json.Unmarshal(out.Bytes(), &posResp); err != nil {
+		t.Fatal(err)
+	}
+	if posResp.Code != "invalid_request" || posResp.Data["hint"] != leaseReleaseHint {
+		t.Fatalf("positional release response = %#v", posResp)
+	}
+
+	// Conflicting --id and --lease-id fails strictly with static hint.
+	confCode, confResp := runJSON(t, socket, "lease", "release", "--id", leaseID, "--lease-id", leaseID, "--json")
+	if confCode != 2 || confResp.Code != "invalid_request" || confResp.Data["hint"] != leaseReleaseHint {
+		t.Fatalf("conflicting id flags = (%d, %#v)", confCode, confResp)
+	}
+
+	// Invalid --lease-id fails strictly with invalid_lease_id.
+	badCode, badResp := runJSON(t, socket, "lease", "release", "--lease-id", "not-hex", "--json")
+	if badCode != 2 || badResp.Code != "invalid_lease_id" || len(badResp.Data) != 0 {
+		t.Fatalf("invalid --lease-id = (%d, %#v)", badCode, badResp)
+	}
+
+	// Valid --lease-id releases the lease cleanly.
+	relCode, relResp := runJSON(t, socket, "lease", "release", "--lease-id", leaseID, "--json")
+	if relCode != 0 || relResp.State != "released" {
+		t.Fatalf("release via --lease-id = (%d, %#v)", relCode, relResp)
 	}
 }

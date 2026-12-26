@@ -21,8 +21,15 @@ pub fn new_request_id() -> Result<String, &'static str> {
     getrandom::fill(&mut bytes).map_err(|_| "storage_unavailable")?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
+const LEASE_RELEASE_HINT: &str = "usage: curator-lease lease release --id <lease-id> --json";
+
 pub fn error(op: &str, id: Option<String>, code: &str) -> WireResponse {
     WireResponse::err(op, id, code, Map::new())
+}
+fn error_with_hint(op: &str, id: Option<String>, code: &str, hint: &str) -> WireResponse {
+    let mut data = Map::new();
+    data.insert("hint".into(), Value::String(hint.to_owned()));
+    WireResponse::err(op, id, code, data)
 }
 // Go's encoding/json escapes HTML characters and Unicode line separators in JSON strings.
 // Preserve those bytes as well as the shared WireResponse field order.
@@ -352,7 +359,7 @@ pub(crate) fn build_request_with_format(
             &["--request-id"],
             &["--json"],
         ),
-        ("lease", "release") => ("lease.release", &["--id"], &["--json"]),
+        ("lease", "release") => ("lease.release", &["--id", "--lease-id"], &["--json"]),
         ("lease", "renew") => (
             "lease.renew",
             &["--id", "--duration", "--requester-id"],
@@ -414,7 +421,23 @@ pub(crate) fn build_request_with_format(
     }
     let json_optional = matches!(op, "pool.list" | "resource.list");
     if f.invalid || (!json_optional && !f.has("--json")) {
+        if op == "lease.release" && f.has_positional {
+            return Err(Box::new(error_with_hint(
+                op,
+                safe_id,
+                "invalid_request",
+                LEASE_RELEASE_HINT,
+            )));
+        }
         return Err(Box::new(error(op, safe_id, "invalid_request")));
+    }
+    if op == "lease.release" && f.has("--id") && f.has("--lease-id") {
+        return Err(Box::new(error_with_hint(
+            op,
+            safe_id,
+            "invalid_request",
+            LEASE_RELEASE_HINT,
+        )));
     }
     let mut request = WireRequest {
         version: 1,
@@ -526,9 +549,14 @@ pub(crate) fn build_request_with_format(
                 request.request_id = Some(f.get("--request-id").into());
             }
             "lease.release" | "lease.renew" | "lease.evict" => {
+                let raw_id = if op == "lease.release" && f.has("--lease-id") {
+                    f.get("--lease-id")
+                } else {
+                    f.get("--id")
+                };
                 d.insert(
                     "lease_id".into(),
-                    require(f.get("--id"), valid_lease_id, "invalid_lease_id")?,
+                    require(raw_id, valid_lease_id, "invalid_lease_id")?,
                 );
                 if op == "lease.renew" {
                     d.insert(

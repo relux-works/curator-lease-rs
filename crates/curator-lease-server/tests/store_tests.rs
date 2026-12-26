@@ -2213,6 +2213,7 @@ fn sanctuary_path_resolution_ignores_relative_entries_and_paths() -> TestResult 
     fs::create_dir(&bin)?;
     for dir in [&root_path, &bin] {
         for name in [
+            "curator-host",
             "curator-sanctuary",
             "haligward-sanctuary",
             "archon-sanctuary",
@@ -2226,6 +2227,12 @@ fn sanctuary_path_resolution_ignores_relative_entries_and_paths() -> TestResult 
         (":", "", "unconfigured"),
         (".", "", "unconfigured"),
         ("bin", "", "unconfigured"),
+        (bin.to_str().ok_or("bin")?, "./curator-host", "unconfigured"),
+        (
+            root_path.to_str().ok_or("root")?,
+            "bin/curator-host",
+            "unconfigured",
+        ),
         (
             bin.to_str().ok_or("bin")?,
             "./curator-sanctuary",
@@ -2236,6 +2243,7 @@ fn sanctuary_path_resolution_ignores_relative_entries_and_paths() -> TestResult 
             "bin/curator-sanctuary",
             "unconfigured",
         ),
+        (bin.to_str().ok_or("bin")?, "curator-host", "delivered"),
         (bin.to_str().ok_or("bin")?, "curator-sanctuary", "delivered"),
         (bin.to_str().ok_or("bin")?, "", "delivered"),
     ] {
@@ -2252,6 +2260,121 @@ fn sanctuary_path_resolution_ignores_relative_entries_and_paths() -> TestResult 
             String::from_utf8_lossy(&output.stdout)
         );
     }
+    Ok(())
+}
+
+#[test]
+fn sanctuary_lookup_precedence_and_real_enqueue_args() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let root_path = fs::canonicalize(root.path())?;
+    let bin = root_path.join("bin");
+    fs::create_dir(&bin)?;
+    let log = root_path.join("invoked.log");
+    let explicit = root_path.join("explicit-host");
+    let write_stub = |path: &std::path::Path, label: &str| -> TestResult {
+        let script = format!(
+            "#!/bin/sh\nprintf '%s\\n' '{label}' > \"$HL_TEST_SANCTUARY_LOG\"\nfor arg in \"$@\"; do printf '%s\\n' \"$arg\" >> \"$HL_TEST_SANCTUARY_LOG\"; done\nexit 0\n"
+        );
+        fs::write(path, script)?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755))?;
+        Ok(())
+    };
+    write_stub(&explicit, "explicit")?;
+    for name in [
+        "curator-host",
+        "curator-sanctuary",
+        "haligward-sanctuary",
+        "archon-sanctuary",
+    ] {
+        write_stub(&bin.join(name), name)?;
+    }
+
+    let cases = [
+        (explicit.to_str().ok_or("explicit")?.to_owned(), "explicit"),
+        (String::new(), "curator-host"),
+    ];
+    for (configured, want) in cases {
+        let _ = fs::remove_file(&log);
+        let output = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", "sanctuary_path_resolution_child", "--nocapture"])
+            .current_dir(&root_path)
+            .env("PATH", bin.to_str().ok_or("bin")?)
+            .env("HL_TEST_SANCTUARY_BIN", &configured)
+            .env("HL_TEST_SANCTUARY_EXPECTED", "delivered")
+            .env("HL_TEST_SANCTUARY_LOG", &log)
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        let lines: Vec<String> = fs::read_to_string(&log)?
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(lines.first().map(String::as_str), Some(want));
+        assert_eq!(lines.get(1).map(String::as_str), Some("enqueue"));
+        assert_eq!(lines.get(2).map(String::as_str), Some("--execution"));
+        assert_eq!(lines.get(3).map(String::as_str), Some("holder"));
+        assert_eq!(lines.get(4).map(String::as_str), Some("--id"));
+        assert_eq!(lines.get(6).map(String::as_str), Some("--ref"));
+        assert_eq!(lines.get(8).map(String::as_str), Some("--prompt"));
+        let notice: Value = serde_json::from_str(lines.get(9).ok_or("prompt")?)?;
+        assert_eq!(notice["event"], "lease.evicted");
+        assert_eq!(notice["trigger"], "eviction");
+    }
+
+    // Remove binaries one by one to prove exact fallback chain:
+    // curator-host > curator-sanctuary > haligward-sanctuary > archon-sanctuary.
+    for (removed, next_winner) in [
+        ("curator-host", "curator-sanctuary"),
+        ("curator-sanctuary", "haligward-sanctuary"),
+        ("haligward-sanctuary", "archon-sanctuary"),
+    ] {
+        fs::remove_file(bin.join(removed))?;
+        let _ = fs::remove_file(&log);
+        let output = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", "sanctuary_path_resolution_child", "--nocapture"])
+            .current_dir(&root_path)
+            .env("PATH", bin.to_str().ok_or("bin")?)
+            .env("HL_TEST_SANCTUARY_BIN", "")
+            .env("HL_TEST_SANCTUARY_EXPECTED", "delivered")
+            .env("HL_TEST_SANCTUARY_LOG", &log)
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        let lines: Vec<String> = fs::read_to_string(&log)?
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(lines.first().map(String::as_str), Some(next_winner));
+    }
+
+    // Group/world-writable curator-host must be rejected in favor of safe fallback.
+    write_stub(&bin.join("curator-host"), "unsafe-host")?;
+    fs::set_permissions(bin.join("curator-host"), fs::Permissions::from_mode(0o777))?;
+    let _ = fs::remove_file(&log);
+    let output = std::process::Command::new(std::env::current_exe()?)
+        .args(["--exact", "sanctuary_path_resolution_child", "--nocapture"])
+        .current_dir(&root_path)
+        .env("PATH", bin.to_str().ok_or("bin")?)
+        .env("HL_TEST_SANCTUARY_BIN", "")
+        .env("HL_TEST_SANCTUARY_EXPECTED", "delivered")
+        .env("HL_TEST_SANCTUARY_LOG", &log)
+        .output()?;
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let lines: Vec<String> = fs::read_to_string(&log)?
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(lines.first().map(String::as_str), Some("archon-sanctuary"));
     Ok(())
 }
 
@@ -4295,5 +4418,70 @@ fn list_consistency_stale_deadlines_legacy_holder_and_bounded_pagination() -> Te
     let proto_resp = proto.dispatch("resource.list", "", &raw_data);
     assert_eq!(proto_resp.state, "ok");
     assert_eq!(proto_resp.data["resources"][0]["id"], "z-01");
+    Ok(())
+}
+
+#[test]
+fn duration_exceeds_max_emits_structured_max_duration_hints() -> TestResult {
+    let f = Fixture::new()?;
+    f.add("qa.cap", "cap-1")?;
+    let mut cfg = policy("qa.cap")?;
+    cfg.max_lease_ns = Some(30 * SECOND);
+    cfg.max_total_lease_ns = Some(90 * SECOND);
+    success(f.store.configure_pool(cfg), "configured")?;
+
+    // Acquire over limit emits max_duration + max_duration_ns alongside request/lease/resource.
+    let mut over = input("req-over", "qa.cap", false)?;
+    over.duration_ns = pos(31 * SECOND)?;
+    let acq_refusal = f.store.acquire(over.clone());
+    assert_eq!(acq_refusal.state, "error");
+    assert_eq!(acq_refusal.code, "duration_exceeds_max");
+    assert_eq!(acq_refusal.data["max_duration"], "30s");
+    assert_eq!(acq_refusal.data["max_duration_ns"], 30 * SECOND);
+    assert_eq!(acq_refusal.data["request"]["request_id"], "req-over");
+    assert!(acq_refusal.data["lease"].is_null());
+    assert!(acq_refusal.data["resource"].is_null());
+
+    // Idempotent replay and cancel of the same refused request retain the hint.
+    let replay = f.store.acquire(over);
+    assert_eq!(replay.code, "duration_exceeds_max");
+    assert_eq!(replay.data["max_duration"], "30s");
+    assert_eq!(replay.data["max_duration_ns"], 30 * SECOND);
+    let cancel_replay = f.store.cancel("req-over");
+    assert_eq!(cancel_replay.code, "duration_exceeds_max");
+    assert_eq!(cancel_replay.data["max_duration"], "30s");
+    assert_eq!(cancel_replay.data["max_duration_ns"], 30 * SECOND);
+
+    // Distinct exit-5 refusals (wait_exceeds_max, adapter_required) remain clean without max_duration.
+    let mut wait_over = input("req-wait-over", "qa.cap", true)?;
+    wait_over.duration_ns = pos(10 * SECOND)?;
+    wait_over.wait_spec = WaitSpec::Wait(pos(14_400 * SECOND + 1)?);
+    let wait_refusal = f.store.acquire(wait_over);
+    assert_eq!(wait_refusal.code, "wait_exceeds_max");
+    assert!(!wait_refusal.data.contains_key("max_duration"));
+
+    // Renew over single or total cap emits both max_duration and max_total_duration hints.
+    let mut ok_req = input("req-ok", "qa.cap", false)?;
+    ok_req.duration_ns = pos(30 * SECOND)?;
+    let granted = success(f.store.acquire(ok_req), "granted")?;
+    let lid = lease_id(&granted)?;
+    let renew_single = f.store.renew(&lid, 31 * SECOND, None);
+    assert_eq!(renew_single.code, "duration_exceeds_max");
+    assert_eq!(renew_single.data["max_duration"], "30s");
+    assert_eq!(renew_single.data["max_duration_ns"], 30 * SECOND);
+    assert_eq!(renew_single.data["max_total_duration"], "90s");
+    assert_eq!(renew_single.data["max_total_duration_ns"], 90 * SECOND);
+
+    f.clock.advance(25 * SECOND)?;
+    success(f.store.renew(&lid, 30 * SECOND, None), "renewed")?;
+    f.clock.advance(25 * SECOND)?;
+    success(f.store.renew(&lid, 30 * SECOND, None), "renewed")?;
+    f.clock.advance(25 * SECOND)?;
+    let renew_total = f.store.renew(&lid, 20 * SECOND, None);
+    assert_eq!(renew_total.code, "duration_exceeds_max");
+    assert_eq!(renew_total.data["max_duration"], "30s");
+    assert_eq!(renew_total.data["max_duration_ns"], 30 * SECOND);
+    assert_eq!(renew_total.data["max_total_duration"], "90s");
+    assert_eq!(renew_total.data["max_total_duration_ns"], 90 * SECOND);
     Ok(())
 }

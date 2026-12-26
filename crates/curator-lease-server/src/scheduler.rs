@@ -6,7 +6,7 @@ use curator_lease_core::{
     is_deadline_or_boot_reached, is_deadline_reached, parse_max_active_cap, waiter_outranks,
 };
 use curator_lease_wire::{
-    core_error_code,
+    core_error_code, format_cli_duration,
     refined::{HookName, ShortId, WebhookUrl},
     valid_lease_class, valid_requester_id,
 };
@@ -458,9 +458,14 @@ pub(crate) fn acquire(store: &Store, input: AcquireInput) -> StoreOutcome {
     let tag = input.tag.as_str();
     outcome(store.transaction(true, |db,sample,events| {
         if let Some(old) = request(db,req_id)? {
-            let data = request_result(db,req_id)?;
+            let mut data = request_result(db,req_id)?;
             if old.legacy_unattributed || old.requester_id.as_deref() != Some(req_caller) || old.tag != tag || old.duration_ns != duration_ns || old.wait_mode != wait_mode_str || old.wait_timeout_ns != wait_timeout_ns || !hooks_match(db,&input)? {
                 return Ok(StoreOutcome::error_with_data("request_id_conflict",data));
+            }
+            if old.state == "refused" && old.outcome_code.as_deref() == Some("duration_exceeds_max") {
+                let p = policy::effective(db, &old.tag, old.class.as_deref())?;
+                data.insert("max_duration".into(), Value::String(format_cli_duration(p.max_lease_ns)));
+                data.insert("max_duration_ns".into(), Value::from(p.max_lease_ns));
             }
             return Ok(match old.state.as_str() { "leased" => StoreOutcome::ok("granted",data), "queued" => StoreOutcome::ok("queued",data), _ => StoreOutcome::error_with_data(old.outcome_code.as_deref().unwrap_or(""),data) });
         }
@@ -536,7 +541,11 @@ pub(crate) fn acquire(store: &Store, input: AcquireInput) -> StoreOutcome {
         } else {
             audit(db,sample,Audit { operation:"lease.acquire",request_id:Some(req_id),caller:None,cause:None,target:req_id,code:code.unwrap_or("ok"),from:None,to:Some(state) })?;
         }
-        let data = request_result(db,req_id)?;
+        let mut data = request_result(db,req_id)?;
+        if code == Some("duration_exceeds_max") {
+            data.insert("max_duration".into(), Value::String(format_cli_duration(p.max_lease_ns)));
+            data.insert("max_duration_ns".into(), Value::from(p.max_lease_ns));
+        }
         if state == "queued" { schedule_queued(db,sample,events)?; }
         Ok(if let Some(code) = code { StoreOutcome::error_with_data(code,data) } else { StoreOutcome::ok(if state=="leased" {"granted"} else {state},data) })
     }))

@@ -1624,3 +1624,131 @@ fn pool_list_and_resource_list_human_and_json_contract() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn lease_release_accepts_lease_id_alias_and_hints_on_positional_id() -> TestResult {
+    let valid_id = "00000000000000000000000000000001";
+    let other_id = "00000000000000000000000000000002";
+
+    // --lease-id is accepted cleanly as an alias for --id.
+    let req = request(
+        &["lease", "release", "--lease-id", valid_id, "--json"],
+        false,
+    )?;
+    assert_eq!(req.op, "lease.release");
+    assert_eq!(req.data["lease_id"], valid_id);
+
+    // Invalid --lease-id value still fails strictly with invalid_lease_id.
+    let bad_val = build_request(
+        &args(&["lease", "release", "--lease-id", "not-a-hex-id", "--json"]),
+        false,
+    )
+    .err()
+    .ok_or("bad lease-id accepted")?;
+    assert_eq!(bad_val.code.as_deref(), Some("invalid_lease_id"));
+    assert!(bad_val.data.is_empty());
+
+    // Mutual exclusion: specifying both --id and --lease-id fails strictly with static usage hint.
+    let both = build_request(
+        &args(&[
+            "lease",
+            "release",
+            "--id",
+            valid_id,
+            "--lease-id",
+            other_id,
+            "--json",
+        ]),
+        false,
+    )
+    .err()
+    .ok_or("conflicting --id and --lease-id accepted")?;
+    assert_eq!(both.code.as_deref(), Some("invalid_request"));
+    assert_eq!(
+        both.data.get("hint").and_then(serde_json::Value::as_str),
+        Some("usage: curator-lease lease release --id <lease-id> --json")
+    );
+
+    // Duplicate --lease-id still fails strictly.
+    let dup = build_request(
+        &args(&[
+            "lease",
+            "release",
+            "--lease-id",
+            valid_id,
+            "--lease-id",
+            other_id,
+            "--json",
+        ]),
+        false,
+    )
+    .err()
+    .ok_or("duplicate --lease-id accepted")?;
+    assert_eq!(dup.code.as_deref(), Some("invalid_request"));
+
+    // Positional ID (with or without --json) fails exit 2 with static usage hint and zero reflection.
+    for argv in [
+        &["lease", "release", "secret-positional-id", "--json"][..],
+        &["lease", "release", "secret-positional-id"][..],
+        &["lease", "release", "--json", "secret-positional-id"][..],
+    ] {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let exit = run_at_url(&args(argv), &mut out, &mut err, "http://127.0.0.1:1", "");
+        assert_eq!(exit, 2, "{argv:?}");
+        assert!(err.is_empty());
+        let raw = String::from_utf8(out)?;
+        assert!(
+            !raw.contains("secret-positional-id"),
+            "reflected input: {raw}"
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&raw)?;
+        assert_eq!(parsed["op"], "lease.release");
+        assert_eq!(parsed["code"], "invalid_request");
+        assert_eq!(
+            parsed["data"]["hint"],
+            "usage: curator-lease lease release --id <lease-id> --json"
+        );
+    }
+
+    // Unknown flag without positional ID preserves clean empty data and zero reflection.
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let exit = run_at_url(
+        &args(&[
+            "lease",
+            "release",
+            "--id",
+            valid_id,
+            "--unknown=secret-flag",
+            "--json",
+        ]),
+        &mut out,
+        &mut err,
+        "http://127.0.0.1:1",
+        "",
+    );
+    assert_eq!(exit, 2);
+    let raw = String::from_utf8(out)?;
+    assert!(!raw.contains("secret-flag"));
+    let parsed: serde_json::Value = serde_json::from_str(&raw)?;
+    assert_eq!(parsed["code"], "invalid_request");
+    assert_eq!(parsed["data"], json!({}));
+
+    // Help text documents --lease-id alias.
+    let mut help_out = Vec::new();
+    let mut help_err = Vec::new();
+    assert_eq!(
+        run_at_url(
+            &args(&["lease", "release", "--help"]),
+            &mut help_out,
+            &mut help_err,
+            "",
+            ""
+        ),
+        0
+    );
+    let help = String::from_utf8(help_out)?;
+    assert!(help.contains("--lease-id"));
+    Ok(())
+}

@@ -27,13 +27,17 @@ type commandError struct {
 	op        string
 	requestID string
 	code      string
+	hint      string
 }
 
 type parsedFlags struct {
-	values    map[string]string
-	bools     map[string]bool
-	ambiguous map[string]bool
+	values        map[string]string
+	bools         map[string]bool
+	ambiguous     map[string]bool
+	hasPositional bool
 }
+
+const leaseReleaseHint = "usage: curator-lease lease release --id <lease-id> --json"
 
 func firstNonEmptyEnv(keys ...string) string {
 	for _, key := range keys {
@@ -112,7 +116,7 @@ func runWithTransport(args []string, stdout, stderr io.Writer, baseURL, token st
 		}
 		request, parseErr := buildRequestWithAuth(args, token != "")
 		if parseErr != nil {
-			return writeCLIError(stdout, parseErr.op, parseErr.requestID, parseErr.code)
+			return writeCLIErrorWithHint(stdout, parseErr.op, parseErr.requestID, parseErr.code, parseErr.hint)
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -182,7 +186,7 @@ func runAtSocketContextWithToken(ctx context.Context, args []string, stdout, std
 	_ = stderr
 	request, parseErr := buildRequestWithAuth(args, token != "")
 	if parseErr != nil {
-		return writeCLIError(stdout, parseErr.op, parseErr.requestID, parseErr.code)
+		return writeCLIErrorWithHint(stdout, parseErr.op, parseErr.requestID, parseErr.code, parseErr.hint)
 	}
 	request.AuthToken = token
 	result, _ := lease.ExchangeContext(ctx, socket, request)
@@ -404,7 +408,7 @@ func buildRequestWithAuth(args []string, hasToken bool) (lease.WireRequest, *com
 		valueFlags, boolFlags = []string{"--request-id"}, []string{"--json"}
 	case args[0] == "lease" && args[1] == "release":
 		request.Op, mode = "lease.release", "lease-release"
-		valueFlags, boolFlags = []string{"--id"}, []string{"--json"}
+		valueFlags, boolFlags = []string{"--id", "--lease-id"}, []string{"--json"}
 	case args[0] == "lease" && args[1] == "renew":
 		request.Op, mode = "lease.renew", "lease-renew"
 		valueFlags, boolFlags = []string{"--id", "--duration", "--requester-id"}, []string{"--json"}
@@ -448,7 +452,13 @@ func buildRequestWithAuth(args []string, hasToken bool) (lease.WireRequest, *com
 		return lease.WireRequest{}, &commandError{op: request.Op, requestID: safeRequestID, code: "invalid_requester_id"}
 	}
 	if err != nil || !flags.bools["--json"] {
+		if mode == "lease-release" && flags.hasPositional {
+			return lease.WireRequest{}, &commandError{op: request.Op, requestID: safeRequestID, code: "invalid_request", hint: leaseReleaseHint}
+		}
 		return lease.WireRequest{}, &commandError{op: request.Op, requestID: safeRequestID, code: "invalid_request"}
+	}
+	if mode == "lease-release" && flags.hasValue("--id") && flags.hasValue("--lease-id") {
+		return lease.WireRequest{}, &commandError{op: request.Op, requestID: safeRequestID, code: "invalid_request", hint: leaseReleaseHint}
 	}
 	data := make(map[string]any)
 	switch mode {
@@ -571,6 +581,9 @@ func buildRequestWithAuth(args []string, hasToken bool) (lease.WireRequest, *com
 		request.RequestID = requestID
 	case "lease-release":
 		id := flags.values["--id"]
+		if flags.hasValue("--lease-id") {
+			id = flags.values["--lease-id"]
+		}
 		if !validLeaseID(id) {
 			return lease.WireRequest{}, &commandError{op: request.Op, code: "invalid_lease_id"}
 		}
@@ -782,9 +795,11 @@ func parseFlags(args, valueNames, boolNames []string) (parsedFlags, error) {
 	result := parsedFlags{values: make(map[string]string), bools: make(map[string]bool), ambiguous: make(map[string]bool)}
 	invalid := false
 	unknownMayConsumeNext := false
+	prevWasUnknownFlag := false
 	for i := 0; i < len(args); i++ {
 		name, inline, hasInline := strings.Cut(args[i], "=")
 		if boolAllowed[name] {
+			prevWasUnknownFlag = false
 			if hasInline || result.bools[name] {
 				invalid = true
 				continue
@@ -797,8 +812,17 @@ func parseFlags(args, valueNames, boolNames []string) (parsedFlags, error) {
 			if !hasInline {
 				unknownMayConsumeNext = true
 			}
+			if !strings.HasPrefix(args[i], "-") {
+				if !prevWasUnknownFlag {
+					result.hasPositional = true
+				}
+				prevWasUnknownFlag = false
+			} else {
+				prevWasUnknownFlag = !hasInline
+			}
 			continue
 		}
+		prevWasUnknownFlag = false
 		if result.hasValue(name) {
 			result.ambiguous[name] = true
 			invalid = true
@@ -937,7 +961,15 @@ func validLeaseID(value string) bool {
 }
 
 func writeCLIError(stdout io.Writer, op, requestID, code string) int {
-	return writeResponse(stdout, lease.Response{Version: 1, Type: "response", Op: op, RequestID: requestID, State: "error", Data: map[string]any{}, Code: code})
+	return writeCLIErrorWithHint(stdout, op, requestID, code, "")
+}
+
+func writeCLIErrorWithHint(stdout io.Writer, op, requestID, code, hint string) int {
+	data := map[string]any{}
+	if hint != "" {
+		data["hint"] = hint
+	}
+	return writeResponse(stdout, lease.Response{Version: 1, Type: "response", Op: op, RequestID: requestID, State: "error", Data: data, Code: code})
 }
 
 func writeResponse(stdout io.Writer, response lease.Response) int {

@@ -341,6 +341,14 @@ func (s *Store) Cancel(requestID string) (string, map[string]any, string) {
 				state, code = "error", "request_cancelled"
 			case "timed_out", "refused":
 				state, code = "error", stringValue(request.OutcomeCode)
+				if code == "duration_exceeds_max" {
+					policy, err := effectivePoolPolicy(tx, request.Tag, request.Class)
+					if err != nil {
+						return err
+					}
+					data["max_duration"] = formatCLIDuration(policy.maxLeaseNS)
+					data["max_duration_ns"] = policy.maxLeaseNS
+				}
 			case "leased", "released", "expired", "evicted":
 				state, code = "error", "request_not_cancellable"
 			default:

@@ -122,7 +122,7 @@ func TestC1PoolPolicyAndLeaseRenewal(t *testing.T) {
 	}
 	clock.set(hardEndSampleAfter(hardEndBaseSample(), 80*time.Second, 80*time.Second))
 	refused := directRequest(t, server, "lease.renew", "", map[string]any{"lease_id": lease.ID, "duration_ns": int64(30 * time.Second)})
-	if refused.Code != "duration_exceeds_max" || len(refused.Data) != 3 {
+	if refused.Code != "duration_exceeds_max" || len(refused.Data) != 7 || refused.Data["max_duration"] != "30s" || refused.Data["max_duration_ns"] != int64(30*time.Second) || refused.Data["max_total_duration"] != "90s" || refused.Data["max_total_duration_ns"] != int64(90*time.Second) {
 		t.Fatalf("total cap refusal=%#v", refused)
 	}
 	invalid := directRequest(t, server, "pool.configure", "", map[string]any{"tag": "build-host.go-test", "requester_id": "admin", "max_lease_ns": int64(90 * time.Second), "max_total_lease_ns": int64(20 * time.Second)})
@@ -471,4 +471,85 @@ func TestC1CloseStopsBothListeners(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("Serve did not return after Close")
 	}
+}
+
+func TestSanctuaryLookupPrecedenceAndEnqueueArgs(t *testing.T) {
+	root := shortTestDir(t)
+	binDir := filepath.Join(root, "bin")
+	if err := os.MkdirAll(binDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(root, "invoked.log")
+	explicitBin := filepath.Join(root, "explicit-host")
+	writeStub := func(path, label string) {
+		t.Helper()
+		script := "#!/bin/sh\nprintf '%s\\n' '" + label + "' > \"$HL_GO_TEST_LOG\"\nfor arg in \"$@\"; do printf '%s\\n' \"$arg\" >> \"$HL_GO_TEST_LOG\"; done\nexit 0\n"
+		if err := os.WriteFile(path, []byte(script), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeStub(explicitBin, "explicit")
+	for _, name := range []string{"curator-host", "curator-sanctuary", "haligward-sanctuary", "archon-sanctuary"} {
+		writeStub(filepath.Join(binDir, name), name)
+	}
+	t.Setenv("PATH", binDir)
+	t.Setenv("HL_GO_TEST_LOG", logPath)
+
+	runCase := func(tag, reqID, explicit, wantLabel string) {
+		t.Helper()
+		_ = os.Remove(logPath)
+		subRoot := shortTestDir(t)
+		srv, err := Start(Config{
+			StateDir:     filepath.Join(subRoot, "state"),
+			SocketPath:   filepath.Join(subRoot, "service.sock"),
+			SanctuaryBin: explicit,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = srv.Close() }()
+		addManualResource(t, srv, tag, "res-1")
+		acq := directRequest(t, srv, "lease.acquire", reqID, map[string]any{
+			"tag": tag, "duration_ns": int64(30 * time.Second), "wait_mode": "no_wait",
+			"requester_id": "owner", "notify_sanctuary_holder": "holder-seat",
+		})
+		if acq.State != "granted" {
+			t.Fatalf("acquire=%#v", acq)
+		}
+		l := acq.Data["lease"].(LeaseRecord)
+		if ev := directRequest(t, srv, "lease.evict", "", map[string]any{"lease_id": l.ID, "requester_id": "admin"}); ev.State != "evicted" {
+			t.Fatalf("evict=%#v", ev)
+		}
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			rows, err := srv.store.db.Query("SELECT status FROM eviction_deliveries WHERE lease_id=?", l.ID)
+			if err == nil && len(rows) == 1 && rowString(rows[0], "status") == "delivered" {
+				break
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		raw, err := os.ReadFile(logPath)
+		if err != nil {
+			t.Fatalf("expected %s stub invocation: %v", wantLabel, err)
+		}
+		lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+		if len(lines) < 10 || lines[0] != wantLabel || lines[1] != "enqueue" || lines[2] != "--execution" || lines[3] != "holder-seat" || lines[4] != "--id" || lines[6] != "--ref" || lines[8] != "--prompt" {
+			t.Fatalf("invoked lines=%q want label=%s enqueue args", lines, wantLabel)
+		}
+	}
+
+	runCase("prec.explicit", "req-exp", explicitBin, "explicit")
+	runCase("prec.host", "req-host", "", "curator-host")
+	if err := os.Remove(filepath.Join(binDir, "curator-host")); err != nil {
+		t.Fatal(err)
+	}
+	runCase("prec.csanc", "req-csanc", "", "curator-sanctuary")
+	if err := os.Remove(filepath.Join(binDir, "curator-sanctuary")); err != nil {
+		t.Fatal(err)
+	}
+	runCase("prec.hsanc", "req-hsanc", "", "haligward-sanctuary")
+	if err := os.Remove(filepath.Join(binDir, "haligward-sanctuary")); err != nil {
+		t.Fatal(err)
+	}
+	runCase("prec.asanc", "req-asanc", "", "archon-sanctuary")
 }

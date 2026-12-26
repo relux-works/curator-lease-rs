@@ -194,6 +194,25 @@ pub fn parse_cli_duration(input: &str) -> Result<i64, CoreError> {
         .ok_or(CoreError::InvalidDuration)
 }
 
+/// Formats a positive nanosecond duration into the largest exact CLI duration unit
+/// accepted by [`parse_cli_duration`] (e.g. `1_200_000_000_000` -> `"20m"`,
+/// `90_000_000_000` -> `"90s"`).
+pub fn format_cli_duration(ns: i64) -> String {
+    for (unit, suffix) in [
+        (3_600_000_000_000_i64, "h"),
+        (60_000_000_000_i64, "m"),
+        (1_000_000_000_i64, "s"),
+        (1_000_000_i64, "ms"),
+        (1_000_i64, "us"),
+        (1_i64, "ns"),
+    ] {
+        if ns > 0 && ns % unit == 0 {
+            return format!("{}{suffix}", ns / unit);
+        }
+    }
+    format!("{ns}ns")
+}
+
 /// Formats Unix UTC seconds + subsecond nanoseconds as `YYYY-MM-DDTHH:MM:SS.NNNNNNNNNZ`.
 /// Uses Howard Hinnant's civil-from-days algorithm with zero external time-formatting panics.
 pub fn format_utc_nanos(unix_secs: i64, subsec_nanos: u32) -> String {

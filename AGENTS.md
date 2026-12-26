@@ -7,8 +7,8 @@ This is the public repository for [Curator Lease](https://github.com/relux-works
 - Start work with `axiloom guide --with-status` and validate with `axiloom validate --strict`.
 - Keep machine-local Axiloom configuration in `.axiloom.json`; it is gitignored and must not be committed.
 - Follow the four-stage `SPEC -> CONF -> TOOL -> STORY` chain for tracked work.
-- Format Go code with `gofmt -w cmd internal`.
-- Verify changes with `go test -race -count=1 ./...`.
+- Format Go code with `gofmt -w cmd internal` and Rust code with `cargo fmt --all`.
+- Verify Rust + Lean 4 changes via leased remote offload (`make verify-all REMOTE=<build-host> REV=<oid>` / `rust-test`), and verify Go oracle parity with `go test -race -count=1 ./...`.
 
 ## Architecture mandate
 
@@ -18,4 +18,4 @@ Every authenticated mutation and lease reservation is bound to an identity verif
 
 ## Backwards-compatibility invariants
 
-Preserve environment-variable precedence `CURATOR_LEASE_*` > `HALIGWARD_LEASE_*` > `ARCHON_LEASE_*` > `SWARMA_LEASE_*`; state-directory migration `~/.curator/lease` > `~/.haligward-lease` > `~/.archon-lease` > `~/.swarma-lease`; the `curator-lease` primary binary plus `haligward-lease`, `archon-lease`, and `swarma-lease` CLI compatibility entry points (Rust `crates/curator-lease-cli/src/bin/` and Go `cmd/`); webhook headers `X-Curator-Lease-*`, `X-Haligward-Lease-*`, and `X-Archon-Lease-*`; and Sanctuary lookup `curator-sanctuary` > `haligward-sanctuary` > `archon-sanctuary`. Changes to these behaviors require corresponding tests and documentation.
+Preserve environment-variable precedence `CURATOR_LEASE_*` > `HALIGWARD_LEASE_*` > `ARCHON_LEASE_*` > `SWARMA_LEASE_*`; state-directory migration `~/.curator/lease` > `~/.haligward-lease` > `~/.archon-lease` > `~/.swarma-lease`; the `curator-lease` primary binary plus `haligward-lease`, `archon-lease`, and `swarma-lease` CLI compatibility entry points (Rust `crates/curator-lease-cli/src/bin/` and Go `cmd/`); webhook headers `X-Curator-Lease-*`, `X-Haligward-Lease-*`, and `X-Archon-Lease-*`; and Sanctuary lookup explicit `--sanctuary-bin` > `curator-host` > `curator-sanctuary` > `haligward-sanctuary` > `archon-sanctuary`. Changes to these behaviors require corresponding tests and documentation.

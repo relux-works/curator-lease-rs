@@ -407,7 +407,7 @@ pub struct Daemon {
 }
 
 /// Accepts every Sanctuary notice in-process. Installed by default so the
-/// dispatcher never resolves a host `haligward-sanctuary` binary from `PATH`.
+/// dispatcher never resolves a host `curator-host` or `*-sanctuary` binary from `PATH`.
 pub struct NullSanctuary;
 
 impl SanctuaryNotifier for NullSanctuary {

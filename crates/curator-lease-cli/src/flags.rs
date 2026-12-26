@@ -6,6 +6,7 @@ pub struct Flags {
     pub bools: BTreeSet<String>,
     pub ambiguous: BTreeSet<String>,
     pub invalid: bool,
+    pub has_positional: bool,
 }
 impl Flags {
     pub fn get(&self, key: &str) -> &str {
@@ -19,6 +20,7 @@ impl Flags {
 pub fn parse_flags(args: &[String], values: &[&str], bools: &[&str]) -> Flags {
     let mut f = Flags::default();
     let mut unknown_may_consume_next = false;
+    let mut prev_was_unknown_flag = false;
     let mut i = 0;
     while i < args.len() {
         let arg = &args[i];
@@ -27,6 +29,7 @@ pub fn parse_flags(args: &[String], values: &[&str], bools: &[&str]) -> Flags {
             .map_or((arg.as_str(), None), |(k, v)| (k, Some(v)));
         i += 1;
         if bools.contains(&name) {
+            prev_was_unknown_flag = false;
             if inline.is_some() || f.bools.contains(name) {
                 f.invalid = true;
             } else {
@@ -39,8 +42,17 @@ pub fn parse_flags(args: &[String], values: &[&str], bools: &[&str]) -> Flags {
             if inline.is_none() {
                 unknown_may_consume_next = true;
             }
+            if !arg.starts_with('-') {
+                if !prev_was_unknown_flag {
+                    f.has_positional = true;
+                }
+                prev_was_unknown_flag = false;
+            } else {
+                prev_was_unknown_flag = inline.is_none();
+            }
             continue;
         }
+        prev_was_unknown_flag = false;
         if f.values.contains_key(name) {
             f.ambiguous.insert(name.into());
             f.invalid = true;

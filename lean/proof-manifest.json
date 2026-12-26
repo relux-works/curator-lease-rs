@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "project": "haligward-lease",
+  "project": "curator-lease",
   "core_crate": "crates/curator-lease-core",
   "llbc_stem": "curator_lease_core",
   "lean_module": "CuratorLeaseCore",

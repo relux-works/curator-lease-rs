@@ -64,6 +64,21 @@ mod wire_tests {
             parse_cli_duration("99999999999999999h"),
             Err(CoreError::InvalidDuration)
         );
+
+        for (ns, expected) in [
+            (14_400_000_000_000_i64, "4h"),
+            (1_200_000_000_000_i64, "20m"),
+            (90_000_000_000_i64, "90s"),
+            (30_000_000_000_i64, "30s"),
+            (1_500_000_000_i64, "1500ms"),
+            (2_500_i64, "2500ns"),
+            (1_i64, "1ns"),
+            (i64::MAX, "9223372036854775807ns"),
+        ] {
+            let formatted = format_cli_duration(ns);
+            assert_eq!(formatted, expected);
+            assert_eq!(parse_cli_duration(&formatted), Ok(ns));
+        }
     }
 
     #[test]

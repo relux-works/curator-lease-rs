@@ -228,6 +228,24 @@ fn cli_flag_and_wire_oracle() -> TestResult {
             "00000000000000000000000000000001",
             "--json",
         ]),
+        args(&[
+            "lease",
+            "release",
+            "--lease-id",
+            "00000000000000000000000000000001",
+            "--json",
+        ]),
+        args(&[
+            "lease",
+            "release",
+            "--id",
+            "00000000000000000000000000000001",
+            "--lease-id",
+            "00000000000000000000000000000002",
+            "--json",
+        ]),
+        args(&["lease", "release", "positional-secret", "--json"]),
+        args(&["lease", "release", "positional-secret"]),
         args(&["token", "issue", "--json"]),
         args(&["token", "verify", "--json"]),
         args(&["token", "keygen", "--json"]),
@@ -276,6 +294,7 @@ fn c1_http_and_unix_against_go_daemon() -> TestResult {
         .prefix("hl-oracle-")
         .tempdir_in("/tmp")?;
     let canonical = fs::canonicalize(root.path())?;
+    fs::set_permissions(&canonical, fs::Permissions::from_mode(0o700))?;
     let secret = canonical.join("hmac.secret");
     fs::write(&secret, b"conformance-fixture-secret-32bytes")?;
     fs::set_permissions(&secret, fs::Permissions::from_mode(0o600))?;

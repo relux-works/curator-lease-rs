@@ -6,8 +6,8 @@ use curator_lease_core::{
     recover_resource,
 };
 use curator_lease_wire::{
-    core_error_code, mapped_lease_class, parse_core_error_code, valid_lease_class,
-    valid_printable_reason, valid_requester_id, valid_tag_or_resource_id,
+    core_error_code, format_cli_duration, mapped_lease_class, parse_core_error_code,
+    valid_lease_class, valid_printable_reason, valid_requester_id, valid_tag_or_resource_id,
 };
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
@@ -297,7 +297,7 @@ pub(crate) fn renew(store: &Store, id: &str, duration: i64, caller: Option<&str>
         let Some(item) = lease(db, id)? else {
             return Ok(StoreOutcome::error("unknown_lease"));
         };
-        let data = request_result(db, &item.request_id)?;
+        let mut data = request_result(db, &item.request_id)?;
         let class = policy::pool_class(db, &item.tag)?;
         let p = policy::effective(db, &item.tag, class.as_deref())?;
         let boot_epoch = if item.boot_session_id == sample.boot_session_id {
@@ -316,7 +316,24 @@ pub(crate) fn renew(store: &Store, id: &str, duration: i64, caller: Option<&str>
             max_total_lease_ns: p.max_total_lease_ns,
         }) {
             Ok(v) => v,
-            Err(e) => return Ok(StoreOutcome::error_with_data(core_error_code(e), data)),
+            Err(e) => {
+                if e == CoreError::DurationExceedsMax {
+                    data.insert(
+                        "max_duration".into(),
+                        Value::String(format_cli_duration(p.max_lease_ns)),
+                    );
+                    data.insert("max_duration_ns".into(), Value::from(p.max_lease_ns));
+                    data.insert(
+                        "max_total_duration".into(),
+                        Value::String(format_cli_duration(p.max_total_lease_ns)),
+                    );
+                    data.insert(
+                        "max_total_duration_ns".into(),
+                        Value::from(p.max_total_lease_ns),
+                    );
+                }
+                return Ok(StoreOutcome::error_with_data(core_error_code(e), data));
+            }
         };
         db.execute(
             "UPDATE leases SET duration_ns=?,hard_end_at=?,hard_end_monotonic_ns=? WHERE id=?",
@@ -393,10 +410,16 @@ pub(crate) fn cancel(store: &Store, id: &str) -> StoreOutcome {
             req.wait_deadline_monotonic_ns.unwrap_or(0),
             stored_refusal,
         ) {
-            return Ok(StoreOutcome::error_with_data(
-                core_error_code(e),
-                request_result(db, id)?,
-            ));
+            let mut data = request_result(db, id)?;
+            if e == CoreError::DurationExceedsMax {
+                let p = policy::effective(db, &req.tag, req.class.as_deref())?;
+                data.insert(
+                    "max_duration".into(),
+                    Value::String(format_cli_duration(p.max_lease_ns)),
+                );
+                data.insert("max_duration_ns".into(), Value::from(p.max_lease_ns));
+            }
+            return Ok(StoreOutcome::error_with_data(core_error_code(e), data));
         }
         db.execute(
             "UPDATE requests SET state='cancelled',outcome_code='request_cancelled',updated_at=? WHERE request_id=?",
