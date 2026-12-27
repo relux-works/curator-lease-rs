@@ -38,6 +38,10 @@ Environment variables:
   CURATOR_LEASE_URL, CURATOR_LEASE_TOKEN, CURATOR_LEASE_STATE_DIR
   (legacy fallbacks: HALIGWARD_LEASE_*, ARCHON_LEASE_*, SWARMA_LEASE_*)
 
+Quick recipe (inspect pool max_duration via 'curator-lease pool list'):
+  LEASE_ID=$(curator-lease lease request --tag <tag> --duration 15m --wait --wait-timeout 30m --requester-id <id> --json | jq -r '.data.lease.id')
+  curator-lease lease release --id \"$LEASE_ID\" --json
+
 Run 'curator-lease help <command>' or 'curator-lease <command> --help' for details.
 ";
 
@@ -156,6 +160,10 @@ Subcommands:
   evict         Force-evict an active lease (admin)
   status        Inspect a lease or request by ID
 
+Quick recipe (check pool max_duration via 'curator-lease pool list'):
+  LEASE_ID=$(curator-lease lease request --tag <tag> --duration 15m --wait --wait-timeout 30m --requester-id <id> --json | jq -r '.data.lease.id')
+  curator-lease lease release --id \"$LEASE_ID\" --json
+
 Run 'curator-lease lease <subcommand> --help' for flags.
 ";
 
@@ -176,6 +184,8 @@ Flags:
   --notify-sanctuary-supervisor <id>      Sanctuary supervisor execution ID
   --notify-callback <name>                Allowlisted eviction callback name
   --json                                  Emit canonical JSON response envelope (required)
+
+Inspect pool max_duration/max_wait with 'curator-lease pool list'; granted lease ID is at .data.lease.id.
 ";
 
 const LEASE_WAIT_CANCEL_HELP: &str = "\

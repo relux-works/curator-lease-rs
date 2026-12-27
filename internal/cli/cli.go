@@ -79,7 +79,7 @@ func runWithTransport(args []string, stdout, stderr io.Writer, baseURL, token st
 	if len(args) > 0 && args[0] == "serve" {
 		config, err := parseServeConfig(args[1:])
 		if err != nil {
-			return writeCLIError(stdout, "cli", "", "invalid_request")
+			return writeCLIErrorWithStderr(stdout, stderr, "cli", "", "invalid_request", "")
 		}
 		return runServeConfig(stderr, config)
 	}
@@ -94,7 +94,7 @@ func runWithTransport(args []string, stdout, stderr io.Writer, baseURL, token st
 	}
 	args, baseURL, token, err := extractTransportFlags(args, baseURL, token)
 	if err != nil {
-		return writeCLIError(stdout, "cli", "", "invalid_request")
+		return writeCLIErrorWithStderr(stdout, stderr, "cli", "", "invalid_request", "")
 	}
 	if len(args) > 0 && args[0] == "auth" {
 		return runAuthCommand(args[1:], baseURL, token, stdout, stderr)
@@ -107,7 +107,7 @@ func runWithTransport(args []string, stdout, stderr io.Writer, baseURL, token st
 	}
 	if baseURL != "" {
 		if !validHTTPBaseURL(baseURL) {
-			return writeCLIError(stdout, "cli", "", "invalid_request")
+			return writeCLIErrorWithStderr(stdout, stderr, "cli", "", "invalid_request", "")
 		}
 		if token == "" {
 			if cachedTok, _, cerr := resolveActiveBearer(baseURL, "", "", stderr); cerr == nil && cachedTok != "" {
@@ -116,16 +116,16 @@ func runWithTransport(args []string, stdout, stderr io.Writer, baseURL, token st
 		}
 		request, parseErr := buildRequestWithAuth(args, token != "")
 		if parseErr != nil {
-			return writeCLIErrorWithHint(stdout, parseErr.op, parseErr.requestID, parseErr.code, parseErr.hint)
+			return writeCLIErrorWithStderr(stdout, stderr, parseErr.op, parseErr.requestID, parseErr.code, parseErr.hint)
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		result, _ := lease.ExchangeHTTPContext(ctx, baseURL, token, request)
-		return writeResponse(stdout, result)
+		return writeResponseWithStderr(stdout, stderr, result)
 	}
 	socket, err := lease.DefaultSocketPath()
 	if err != nil {
-		return writeCLIError(stdout, "cli", "", lease.ErrorCode(err))
+		return writeCLIErrorWithStderr(stdout, stderr, "cli", "", lease.ErrorCode(err), "")
 	}
 	return RunAtSocketWithToken(args, stdout, stderr, socket, token)
 }
@@ -183,14 +183,13 @@ func runAtSocketContext(ctx context.Context, args []string, stdout, stderr io.Wr
 }
 
 func runAtSocketContextWithToken(ctx context.Context, args []string, stdout, stderr io.Writer, socket, token string) int {
-	_ = stderr
 	request, parseErr := buildRequestWithAuth(args, token != "")
 	if parseErr != nil {
-		return writeCLIErrorWithHint(stdout, parseErr.op, parseErr.requestID, parseErr.code, parseErr.hint)
+		return writeCLIErrorWithStderr(stdout, stderr, parseErr.op, parseErr.requestID, parseErr.code, parseErr.hint)
 	}
 	request.AuthToken = token
 	result, _ := lease.ExchangeContext(ctx, socket, request)
-	return writeResponse(stdout, result)
+	return writeResponseWithStderr(stdout, stderr, result)
 }
 
 func runServe(stderr io.Writer) int {
@@ -961,18 +960,114 @@ func validLeaseID(value string) bool {
 }
 
 func writeCLIError(stdout io.Writer, op, requestID, code string) int {
-	return writeCLIErrorWithHint(stdout, op, requestID, code, "")
+	return writeCLIErrorWithStderr(stdout, io.Discard, op, requestID, code, "")
 }
 
-func writeCLIErrorWithHint(stdout io.Writer, op, requestID, code, hint string) int {
+func writeCLIErrorWithStderr(stdout, stderr io.Writer, op, requestID, code, hint string) int {
 	data := map[string]any{}
 	if hint != "" {
 		data["hint"] = hint
 	}
-	return writeResponse(stdout, lease.Response{Version: 1, Type: "response", Op: op, RequestID: requestID, State: "error", Data: data, Code: code})
+	return writeResponseWithStderr(stdout, stderr, lease.Response{Version: 1, Type: "response", Op: op, RequestID: requestID, State: "error", Data: data, Code: code})
+}
+
+func validCLIDurationData(data map[string]any, key string) (string, bool) {
+	if data == nil {
+		return "", false
+	}
+	raw, ok := data[key].(string)
+	if !ok {
+		return "", false
+	}
+	if _, err := ParseDuration(raw); err != nil {
+		return "", false
+	}
+	return raw, true
+}
+
+func diagnosticLine(response lease.Response, status int) string {
+	if (status != 2 && status != 5) || response.Code == "" {
+		return ""
+	}
+	var detail string
+	switch response.Code {
+	case "duration_exceeds_max":
+		maxDur, hasMax := validCLIDurationData(response.Data, "max_duration")
+		maxTotal, hasTotal := validCLIDurationData(response.Data, "max_total_duration")
+		switch {
+		case hasMax && hasTotal:
+			detail = "duration exceeds pool max_duration (" + maxDur + ") or max_total_duration (" + maxTotal + "); retry with --duration <= " + maxDur + " within " + maxTotal + " total"
+		case hasMax:
+			detail = "duration exceeds pool max_duration (" + maxDur + "); retry with --duration <= " + maxDur + " or renew/split the lease"
+		default:
+			detail = "duration exceeds pool max_duration; run 'curator-lease pool list' to inspect pool limits"
+		}
+	case "wait_exceeds_max":
+		if maxWait, ok := validCLIDurationData(response.Data, "max_wait"); ok {
+			detail = "wait_timeout exceeds pool max_wait (" + maxWait + "); retry with --wait-timeout <= " + maxWait
+		} else {
+			detail = "wait_timeout exceeds pool max_wait; run 'curator-lease pool list' to inspect pool limits"
+		}
+	case "adapter_required":
+		detail = "command-mode pools require an adapter; choose a manual pool ('curator-lease pool list')"
+	case "pool_disabled":
+		detail = "all resources in pool are disabled; inspect with 'curator-lease resource list'"
+	case "queue_sequence_exhausted":
+		detail = "pool queue sequence exhausted"
+	case "request_id_conflict":
+		detail = "request_id already exists with different parameters; use a new --request-id or inspect 'curator-lease lease status'"
+	case "duplicate_resource_id":
+		detail = "resource ID already exists; inspect with 'curator-lease resource list'"
+	case "pool_mode_mismatch":
+		detail = "resource mode conflicts with existing pool mode; inspect with 'curator-lease pool list'"
+	case "invalid_transition":
+		detail = "resource or lease state does not permit this operation; inspect current state first"
+	case "request_not_cancellable":
+		detail = "request is no longer queued; inspect with 'curator-lease lease status --request-id <id> --json'"
+	case "invalid_duration":
+		detail = "use a positive duration like 15m or 30s (units: ns, us, ms, s, m, h)"
+	case "invalid_wait_mode":
+		detail = "specify either --no-wait or --wait --wait-timeout <dur>"
+	case "invalid_wait_timeout":
+		detail = "--wait requires --wait-timeout <dur> (disallowed with --no-wait)"
+	case "invalid_tag":
+		detail = "pass a valid pool tag (--tag <tag>); run 'curator-lease pool list' to see pools"
+	case "invalid_requester_id":
+		detail = "pass a valid --requester-id <id> (or authenticate with a bearer token)"
+	case "invalid_lease_id":
+		detail = "pass a 32-hex lease ID via --id <lease-id> (from .data.lease.id)"
+	case "invalid_request":
+		switch response.Op {
+		case "lease.acquire":
+			detail = "usage: curator-lease lease request --tag <tag> --duration <dur> (--no-wait | --wait --wait-timeout <dur>) --requester-id <id> --json"
+		case "lease.release":
+			detail = leaseReleaseHint
+		case "lease.renew":
+			detail = "usage: curator-lease lease renew --id <lease-id> --duration <dur> --json"
+		case "lease.evict":
+			detail = "usage: curator-lease lease evict --id <lease-id> --requester-id <id> --json"
+		case "lease.wait":
+			detail = "usage: curator-lease lease wait --request-id <id> --json"
+		case "lease.cancel":
+			detail = "usage: curator-lease lease cancel --request-id <id> --json"
+		case "lease.status":
+			detail = "usage: curator-lease lease status (--id <lease-id> | --request-id <id>) --json"
+		case "cli":
+			detail = "unknown command or invalid flags; run 'curator-lease --help'"
+		default:
+			detail = "run 'curator-lease --help' for usage"
+		}
+	default:
+		detail = "run 'curator-lease --help' for usage"
+	}
+	return "curator-lease: " + response.Code + ": " + detail + "\n"
 }
 
 func writeResponse(stdout io.Writer, response lease.Response) int {
+	return writeResponseWithStderr(stdout, io.Discard, response)
+}
+
+func writeResponseWithStderr(stdout, stderr io.Writer, response lease.Response) int {
 	encoded, err := json.Marshal(response)
 	if err != nil {
 		return 69
@@ -981,7 +1076,13 @@ func writeResponse(stdout io.Writer, response lease.Response) int {
 	if _, err := stdout.Write(encoded); err != nil {
 		return 69
 	}
-	return exitStatus(response.Code)
+	status := exitStatus(response.Code)
+	if stderr != nil {
+		if line := diagnosticLine(response, status); line != "" {
+			_, _ = io.WriteString(stderr, line)
+		}
+	}
+	return status
 }
 
 func exitStatus(code string) int {

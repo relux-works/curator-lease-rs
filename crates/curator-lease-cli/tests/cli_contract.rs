@@ -37,7 +37,9 @@ fn exact_wire_error_and_no_private_reflection() -> TestResult {
         String::from_utf8(out)?,
         "{\"version\":1,\"type\":\"response\",\"op\":\"lease.acquire\",\"state\":\"error\",\"data\":{},\"code\":\"invalid_tag\"}\n"
     );
-    assert!(err.is_empty());
+    let err_str = String::from_utf8(err)?;
+    assert!(err_str.contains("curator-lease: invalid_tag:"), "{err_str}");
+    assert!(!err_str.contains("private/rejected/value"), "{err_str}");
     Ok(())
 }
 #[test]
@@ -882,7 +884,12 @@ fn self_describing_help_exits_zero_without_transport() -> TestResult {
         let parsed: serde_json::Value = serde_json::from_slice(&out)?;
         assert_eq!(parsed["state"], "error", "{words:?}");
         assert_eq!(parsed["code"], "invalid_request", "{words:?}");
-        assert!(err.is_empty(), "unexpected stderr for {words:?}");
+        let err_str = String::from_utf8(err)?;
+        assert!(
+            err_str.contains("curator-lease: invalid_request:"),
+            "expected stderr hint for {words:?}, got: {err_str:?}"
+        );
+        assert!(!err_str.contains("nonexistent"), "{err_str}");
     }
 
     // Mixed `--session-file` + subcommand-local `--url` with empty base URL must NOT be rejected
@@ -1696,7 +1703,17 @@ fn lease_release_accepts_lease_id_alias_and_hints_on_positional_id() -> TestResu
         let mut err = Vec::new();
         let exit = run_at_url(&args(argv), &mut out, &mut err, "http://127.0.0.1:1", "");
         assert_eq!(exit, 2, "{argv:?}");
-        assert!(err.is_empty());
+        let err_str = String::from_utf8(err)?;
+        assert!(
+            err_str.contains(
+                "curator-lease: invalid_request: usage: curator-lease lease release --id <lease-id> --json"
+            ),
+            "{err_str}"
+        );
+        assert!(
+            !err_str.contains("secret-positional-id"),
+            "reflected input on stderr: {err_str}"
+        );
         let raw = String::from_utf8(out)?;
         assert!(
             !raw.contains("secret-positional-id"),
@@ -1750,5 +1767,224 @@ fn lease_release_accepts_lease_id_alias_and_hints_on_positional_id() -> TestResu
     );
     let help = String::from_utf8(help_out)?;
     assert!(help.contains("--lease-id"));
+    Ok(())
+}
+
+#[test]
+fn exit_2_and_5_emit_dynamic_hints_and_help_recipe() -> TestResult {
+    // 1. Canonical 2-line recipe in top-level --help and lease --help.
+    for argv in [&["--help"][..], &["lease", "--help"][..]] {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        assert_eq!(run_at_url(&args(argv), &mut out, &mut err, "", ""), 0);
+        assert!(err.is_empty());
+        let text = String::from_utf8(out)?;
+        assert!(text.contains("lease request --tag"), "{argv:?}:\n{text}");
+        assert!(text.contains(".data.lease.id"), "{argv:?}:\n{text}");
+        assert!(text.contains("lease release --id"), "{argv:?}:\n{text}");
+    }
+
+    // 2. Over-limit duration (15m pool, 45s pool, renew cap) emits exit 5, JSON hints, and stderr.
+    for (max_dur, max_total, want_stderr_substr) in [
+        (
+            "15m",
+            None,
+            "curator-lease: duration_exceeds_max: duration exceeds pool max_duration (15m); retry with --duration <= 15m or renew/split the lease",
+        ),
+        (
+            "45s",
+            None,
+            "curator-lease: duration_exceeds_max: duration exceeds pool max_duration (45s); retry with --duration <= 45s or renew/split the lease",
+        ),
+        (
+            "15m",
+            Some("45m"),
+            "curator-lease: duration_exceeds_max: duration exceeds pool max_duration (15m) or max_total_duration (45m); retry with --duration <= 15m within 45m total",
+        ),
+    ] {
+        let max_s = max_dur.to_owned();
+        let max_tot = max_total.map(str::to_owned);
+        let fixture = common::HttpFixture::new(move |r| {
+            let mut data = json!({
+                "request": null,
+                "lease": null,
+                "resource": null,
+                "max_duration": max_s,
+                "max_duration_ns": 900_000_000_000_i64,
+                "hint": format!("duration exceeds pool max_duration ({max_s})")
+            });
+            if let Some(ref mt) = max_tot {
+                data["max_total_duration"] = json!(mt);
+                data["max_total_duration_ns"] = json!(2_700_000_000_000_i64);
+            }
+            let mut body = json!({
+                "version": 1,
+                "type": "response",
+                "op": r.body["op"],
+                "state": "error",
+                "data": data,
+                "code": "duration_exceeds_max"
+            });
+            if let Some(id) = r.body.get("request_id") {
+                body["request_id"] = id.clone();
+            }
+            (409, body)
+        })?;
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let argv = if max_total.is_some() {
+            args(&[
+                "lease",
+                "renew",
+                "--id",
+                "00000000000000000000000000000001",
+                "--duration",
+                "20m",
+                "--json",
+            ])
+        } else {
+            args(&[
+                "lease",
+                "request",
+                "--tag",
+                "build-host.rust-test",
+                "--duration",
+                "20m",
+                "--wait",
+                "--wait-timeout",
+                "30m",
+                "--requester-id",
+                "tester",
+                "--json",
+            ])
+        };
+        let exit = run_at_url(&argv, &mut out, &mut err, &fixture.url, "");
+        fixture.finish()?;
+        assert_eq!(exit, 5);
+        let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+        assert_eq!(parsed["code"], "duration_exceeds_max");
+        assert_eq!(parsed["data"]["max_duration"], max_dur);
+        let err_str = String::from_utf8(err)?;
+        assert!(err_str.contains(want_stderr_substr), "{err_str}");
+    }
+
+    // 3. Hostile remote server injecting ESC/newline in max_duration falls back safely with zero injection.
+    let hostile = common::HttpFixture::new(|r| {
+        let mut body = json!({
+            "version": 1,
+            "type": "response",
+            "op": r.body["op"],
+            "state": "error",
+            "data": {"max_duration": "\u{001b}[31mPWN\n"},
+            "code": "duration_exceeds_max"
+        });
+        if let Some(id) = r.body.get("request_id") {
+            body["request_id"] = id.clone();
+        }
+        (409, body)
+    })?;
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let exit = run_at_url(
+        &args(&[
+            "lease",
+            "request",
+            "--tag",
+            "qa.pool",
+            "--duration",
+            "20m",
+            "--no-wait",
+            "--requester-id",
+            "tester",
+            "--json",
+        ]),
+        &mut out,
+        &mut err,
+        &hostile.url,
+        "",
+    );
+    hostile.finish()?;
+    assert_eq!(exit, 5);
+    let err_str = String::from_utf8(err)?;
+    assert!(!err_str.contains('\u{001b}') && !err_str.contains("PWN"));
+    assert!(err_str.contains("curator-lease pool list"), "{err_str}");
+
+    // 4. Missing --json (human attempt) & deferred `run` subcommand exit 2 with concise stderr hints.
+    for (argv, want_stderr) in [
+        (
+            &[
+                "lease",
+                "request",
+                "--tag",
+                "qa.pool",
+                "--duration",
+                "20m",
+                "--wait",
+                "--wait-timeout",
+                "30m",
+                "--requester-id",
+                "tester",
+            ][..],
+            "curator-lease: invalid_request: usage: curator-lease lease request",
+        ),
+        (
+            &["run", "--tag", "qa.pool", "--", "true"][..],
+            "curator-lease: invalid_request: unknown command or invalid flags; run 'curator-lease --help'",
+        ),
+    ] {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let exit = run_at_url(&args(argv), &mut out, &mut err, "http://127.0.0.1:1", "");
+        assert_eq!(exit, 2, "{argv:?}");
+        let err_str = String::from_utf8(err)?;
+        assert!(err_str.contains(want_stderr), "{argv:?}: {err_str}");
+    }
+
+    // 5. Successful grant preserves .data.lease.id verbatim and writes ZERO bytes to stderr.
+    let ok_fixture = common::HttpFixture::new(|r| {
+        let mut body = json!({
+            "version": 1,
+            "type": "response",
+            "op": r.body["op"],
+            "state": "granted",
+            "data": {
+                "lease": {"id": "000000000000000000000000000000aa"},
+                "request": null,
+                "resource": null
+            }
+        });
+        if let Some(id) = r.body.get("request_id") {
+            body["request_id"] = id.clone();
+        }
+        (200, body)
+    })?;
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let exit = run_at_url(
+        &args(&[
+            "lease",
+            "request",
+            "--tag",
+            "qa.pool",
+            "--duration",
+            "15m",
+            "--no-wait",
+            "--requester-id",
+            "tester",
+            "--json",
+        ]),
+        &mut out,
+        &mut err,
+        &ok_fixture.url,
+        "",
+    );
+    ok_fixture.finish()?;
+    assert_eq!(exit, 0);
+    assert!(err.is_empty(), "success must emit zero stderr");
+    let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+    assert_eq!(
+        parsed["data"]["lease"]["id"],
+        "000000000000000000000000000000aa"
+    );
     Ok(())
 }

@@ -98,13 +98,25 @@ func (s *Store) Acquire(in AcquireInput) (string, map[string]any, string) {
 				state = "granted"
 			case "refused":
 				state, code = "error", stringValue(old.OutcomeCode)
-				if code == "duration_exceeds_max" {
+				switch code {
+				case "duration_exceeds_max":
 					policy, err := effectivePoolPolicy(tx, old.Tag, old.Class)
 					if err != nil {
 						return err
 					}
-					data["max_duration"] = formatCLIDuration(policy.maxLeaseNS)
+					max := formatCLIDuration(policy.maxLeaseNS)
+					data["hint"] = "duration exceeds pool max_duration (" + max + "); retry with --duration <= " + max + " or renew/split the lease"
+					data["max_duration"] = max
 					data["max_duration_ns"] = policy.maxLeaseNS
+				case "wait_exceeds_max":
+					policy, err := effectivePoolPolicy(tx, old.Tag, old.Class)
+					if err != nil {
+						return err
+					}
+					maxWait := formatCLIDuration(policy.maxWaitNS)
+					data["hint"] = "wait_timeout exceeds pool max_wait (" + maxWait + "); retry with --wait-timeout <= " + maxWait
+					data["max_wait"] = maxWait
+					data["max_wait_ns"] = policy.maxWaitNS
 				}
 			case "released", "expired", "evicted":
 				state, code = "error", stringValue(old.OutcomeCode)
@@ -134,12 +146,21 @@ func (s *Store) Acquire(in AcquireInput) (string, map[string]any, string) {
 			if err := s.refuse(tx, in, sample, "duration_exceeds_max", &state, &code, &data); err != nil {
 				return err
 			}
-			data["max_duration"] = formatCLIDuration(maxDuration)
+			max := formatCLIDuration(maxDuration)
+			data["hint"] = "duration exceeds pool max_duration (" + max + "); retry with --duration <= " + max + " or renew/split the lease"
+			data["max_duration"] = max
 			data["max_duration_ns"] = maxDuration
 			return nil
 		}
 		if in.WaitMode == "wait" && *in.WaitTimeoutNS > maxWait {
-			return s.refuse(tx, in, sample, "wait_exceeds_max", &state, &code, &data)
+			if err := s.refuse(tx, in, sample, "wait_exceeds_max", &state, &code, &data); err != nil {
+				return err
+			}
+			maxWaitStr := formatCLIDuration(maxWait)
+			data["hint"] = "wait_timeout exceeds pool max_wait (" + maxWaitStr + "); retry with --wait-timeout <= " + maxWaitStr
+			data["max_wait"] = maxWaitStr
+			data["max_wait_ns"] = maxWait
+			return nil
 		}
 		if len(pools) == 0 {
 			return s.refuse(tx, in, sample, "unknown_tag", &state, &code, &data)

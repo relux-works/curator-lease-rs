@@ -341,13 +341,25 @@ func (s *Store) Cancel(requestID string) (string, map[string]any, string) {
 				state, code = "error", "request_cancelled"
 			case "timed_out", "refused":
 				state, code = "error", stringValue(request.OutcomeCode)
-				if code == "duration_exceeds_max" {
+				switch code {
+				case "duration_exceeds_max":
 					policy, err := effectivePoolPolicy(tx, request.Tag, request.Class)
 					if err != nil {
 						return err
 					}
-					data["max_duration"] = formatCLIDuration(policy.maxLeaseNS)
+					max := formatCLIDuration(policy.maxLeaseNS)
+					data["hint"] = "duration exceeds pool max_duration (" + max + "); retry with --duration <= " + max + " or renew/split the lease"
+					data["max_duration"] = max
 					data["max_duration_ns"] = policy.maxLeaseNS
+				case "wait_exceeds_max":
+					policy, err := effectivePoolPolicy(tx, request.Tag, request.Class)
+					if err != nil {
+						return err
+					}
+					maxWait := formatCLIDuration(policy.maxWaitNS)
+					data["hint"] = "wait_timeout exceeds pool max_wait (" + maxWait + "); retry with --wait-timeout <= " + maxWait
+					data["max_wait"] = maxWait
+					data["max_wait_ns"] = policy.maxWaitNS
 				}
 			case "leased", "released", "expired", "evicted":
 				state, code = "error", "request_not_cancellable"

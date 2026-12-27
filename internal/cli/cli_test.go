@@ -96,12 +96,16 @@ func runJSON(t *testing.T, socket string, args ...string) (int, result) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	exit := RunAtSocket(withTestRequesterID(args), &stdout, &stderr, socket)
-	if stderr.Len() != 0 {
-		t.Fatalf("management command wrote to stderr: %q", stderr.String())
-	}
 	var got result
 	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 		t.Fatalf("decode one JSON result %q: %v", stdout.String(), err)
+	}
+	if exit == 2 || exit == 5 {
+		if !strings.Contains(stderr.String(), "curator-lease: "+got.Code+":") {
+			t.Fatalf("exit %d missing stderr diagnostic for code %q: %q", exit, got.Code, stderr.String())
+		}
+	} else if stderr.Len() != 0 {
+		t.Fatalf("management command (exit %d) wrote to stderr: %q", exit, stderr.String())
 	}
 	return exit, got
 }
@@ -126,15 +130,20 @@ func withTestRequesterID(args []string) []string {
 func assertStoredRequestRefusal(t *testing.T, socket string, code int, got result, wantExit int, wantCode, wantID string) {
 	t.Helper()
 	wantLen := 3
-	if wantCode == "duration_exceeds_max" {
-		wantLen = 5
+	if wantCode == "duration_exceeds_max" || wantCode == "wait_exceeds_max" {
+		wantLen = 6
 	}
 	if code != wantExit || got.State != "error" || got.Code != wantCode || got.RequestID != wantID || len(got.Data) != wantLen {
 		t.Fatalf("stored refusal = (%d,%#v), want exit=%d code=%s key=%q and %d data fields", code, got, wantExit, wantCode, wantID, wantLen)
 	}
 	if wantCode == "duration_exceeds_max" {
-		if got.Data["max_duration"] != "20m" || got.Data["max_duration_ns"] != float64(20*time.Minute) {
-			t.Fatalf("duration refusal hints = %#v, want max_duration=20m and max_duration_ns=%d", got.Data, int64(20*time.Minute))
+		if got.Data["max_duration"] != "20m" || got.Data["max_duration_ns"] != float64(20*time.Minute) || got.Data["hint"] == "" {
+			t.Fatalf("duration refusal hints = %#v, want max_duration=20m, max_duration_ns=%d, and hint", got.Data, int64(20*time.Minute))
+		}
+	}
+	if wantCode == "wait_exceeds_max" {
+		if got.Data["max_wait"] != "4h" || got.Data["max_wait_ns"] != float64(4*time.Hour) || got.Data["hint"] == "" {
+			t.Fatalf("wait refusal hints = %#v, want max_wait=4h, max_wait_ns=%d, and hint", got.Data, int64(4*time.Hour))
 		}
 	}
 	request, ok := got.Data["request"].(map[string]any)
@@ -264,7 +273,7 @@ func TestLeaseRequestRequiresCallerIdentityBeforeTransport(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 				t.Fatalf("decode local refusal %q: %v", stdout.String(), err)
 			}
-			if code != 2 || stderr.Len() != 0 || got.State != "error" || got.Code != "invalid_requester_id" || got.RequestID != "caller-validation" || len(got.Data) != 0 {
+			if code != 2 || !strings.Contains(stderr.String(), "curator-lease: invalid_requester_id:") || got.State != "error" || got.Code != "invalid_requester_id" || got.RequestID != "caller-validation" || len(got.Data) != 0 {
 				t.Fatalf("caller ID refusal = (%d,%#v,%q), want local invalid_requester_id", code, got, stderr.String())
 			}
 		})
@@ -303,7 +312,7 @@ func TestResourceMutationsRequireCallerIdentityBeforeTransport(t *testing.T) {
 			if err := json.Unmarshal(missingOut.Bytes(), &missingResult); err != nil {
 				t.Fatalf("decode missing caller refusal %q: %v", missingOut.String(), err)
 			}
-			if missingCode != 2 || missingErr.Len() != 0 || missingResult.State != "error" || missingResult.Code != "invalid_requester_id" || len(missingResult.Data) != 0 {
+			if missingCode != 2 || !strings.Contains(missingErr.String(), "curator-lease: invalid_requester_id:") || missingResult.State != "error" || missingResult.Code != "invalid_requester_id" || len(missingResult.Data) != 0 {
 				t.Fatalf("missing caller refusal = (%d,%#v,%q), want local invalid_requester_id", missingCode, missingResult, missingErr.String())
 			}
 
@@ -314,7 +323,7 @@ func TestResourceMutationsRequireCallerIdentityBeforeTransport(t *testing.T) {
 			if err := json.Unmarshal(missingValueOut.Bytes(), &missingValueResult); err != nil {
 				t.Fatalf("decode missing-value refusal %q: %v", missingValueOut.String(), err)
 			}
-			if missingValueCode != 2 || missingValueErr.Len() != 0 || missingValueResult.State != "error" || missingValueResult.Code != "invalid_requester_id" || len(missingValueResult.Data) != 0 {
+			if missingValueCode != 2 || !strings.Contains(missingValueErr.String(), "curator-lease: invalid_requester_id:") || missingValueResult.State != "error" || missingValueResult.Code != "invalid_requester_id" || len(missingValueResult.Data) != 0 {
 				t.Fatalf("missing-value caller refusal = (%d,%#v,%q), want local invalid_requester_id", missingValueCode, missingValueResult, missingValueErr.String())
 			}
 
@@ -326,7 +335,7 @@ func TestResourceMutationsRequireCallerIdentityBeforeTransport(t *testing.T) {
 				if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 					t.Fatalf("decode local caller refusal %q: %v", stdout.String(), err)
 				}
-				if code != 2 || stderr.Len() != 0 || got.State != "error" || got.Code != "invalid_requester_id" || len(got.Data) != 0 {
+				if code != 2 || !strings.Contains(stderr.String(), "curator-lease: invalid_requester_id:") || got.State != "error" || got.Code != "invalid_requester_id" || len(got.Data) != 0 {
 					t.Fatalf("caller %q refusal = (%d,%#v,%q), want local invalid_requester_id", callerID, code, got, stderr.String())
 				}
 			}
@@ -894,7 +903,7 @@ func TestRejectedCLIInputDoesNotEchoPrivateValue(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if exit != 2 || got.Code != "invalid_tag" || strings.Contains(stdout.String()+stderr.String(), marker) || stderr.Len() != 0 {
+	if exit != 2 || got.Code != "invalid_tag" || strings.Contains(stdout.String()+stderr.String(), marker) || !strings.Contains(stderr.String(), "curator-lease: invalid_tag:") {
 		t.Fatalf("private-looking CLI refusal = exit %d stdout %q stderr %q", exit, stdout.String(), stderr.String())
 	}
 }
@@ -1141,7 +1150,7 @@ func TestLeaseReleaseAliasAndPositionalHint(t *testing.T) {
 	// Positional ID emits exit 2 + static hint and never reflects the positional argument.
 	var out, errBuf bytes.Buffer
 	posCode := RunAtSocket([]string{"lease", "release", "secret-positional-id", "--json"}, &out, &errBuf, socket)
-	if posCode != 2 || errBuf.Len() != 0 || strings.Contains(out.String(), "secret-positional-id") {
+	if posCode != 2 || !strings.Contains(errBuf.String(), leaseReleaseHint) || strings.Contains(out.String()+errBuf.String(), "secret-positional-id") {
 		t.Fatalf("positional release = (%d, stdout=%q, stderr=%q)", posCode, out.String(), errBuf.String())
 	}
 	var posResp result
@@ -1168,5 +1177,56 @@ func TestLeaseReleaseAliasAndPositionalHint(t *testing.T) {
 	relCode, relResp := runJSON(t, socket, "lease", "release", "--lease-id", leaseID, "--json")
 	if relCode != 0 || relResp.State != "released" {
 		t.Fatalf("release via --lease-id = (%d, %#v)", relCode, relResp)
+	}
+}
+
+func TestOverLimitDurationAndWaitEmitDynamicHintsAndStderr(t *testing.T) {
+	_, socket := startFixture(t)
+	if code, got := runJSON(t, socket, "resource", "add", "--tag", "build-host.rust-test", "--id", "bh-01", "--mode", "manual", "--json"); code != 0 || got.State != "added" {
+		t.Fatalf("add resource = (%d, %#v)", code, got)
+	}
+	if code, got := runJSON(t, socket, "pool", "configure", "--tag", "build-host.rust-test", "--max-lease", "15m", "--max-total-lease", "45m", "--max-wait", "1h", "--requester-id", "admin", "--json"); code != 0 || got.State != "configured" {
+		t.Fatalf("configure pool = (%d, %#v)", code, got)
+	}
+
+	// Over-limit duration emits exit 5, dynamic max_duration=15m JSON + hint, AND concise stderr.
+	var out, errBuf bytes.Buffer
+	code := RunAtSocket([]string{"lease", "request", "--tag", "build-host.rust-test", "--duration", "20m", "--wait", "--wait-timeout", "30m", "--requester-id", "tester", "--json"}, &out, &errBuf, socket)
+	if code != 5 {
+		t.Fatalf("over-limit duration exit=%d want 5 (stdout=%q stderr=%q)", code, out.String(), errBuf.String())
+	}
+	var got result
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Code != "duration_exceeds_max" || got.Data["max_duration"] != "15m" || got.Data["max_duration_ns"] != float64(15*time.Minute) {
+		t.Fatalf("over-limit JSON = %#v", got)
+	}
+	if !strings.Contains(errBuf.String(), "curator-lease: duration_exceeds_max: duration exceeds pool max_duration (15m)") {
+		t.Fatalf("over-limit stderr = %q", errBuf.String())
+	}
+
+	// Missing --json exits 2 with concise usage hint on stderr.
+	out.Reset()
+	errBuf.Reset()
+	noJSONCode := RunAtSocket([]string{"lease", "request", "--tag", "build-host.rust-test", "--duration", "20m", "--wait", "--wait-timeout", "30m", "--requester-id", "tester"}, &out, &errBuf, socket)
+	if noJSONCode != 2 || !strings.Contains(errBuf.String(), "curator-lease: invalid_request: usage: curator-lease lease request") {
+		t.Fatalf("missing --json = (%d, stdout=%q, stderr=%q)", noJSONCode, out.String(), errBuf.String())
+	}
+
+	// Valid duration (15m) succeeds exit 0 with .data.lease.id intact and ZERO stderr.
+	out.Reset()
+	errBuf.Reset()
+	okCode := RunAtSocket([]string{"lease", "request", "--tag", "build-host.rust-test", "--duration", "15m", "--wait", "--wait-timeout", "30m", "--requester-id", "tester", "--json"}, &out, &errBuf, socket)
+	if okCode != 0 || errBuf.Len() != 0 {
+		t.Fatalf("valid acquire = (%d, stdout=%q, stderr=%q)", okCode, out.String(), errBuf.String())
+	}
+	var granted result
+	if err := json.Unmarshal(out.Bytes(), &granted); err != nil {
+		t.Fatal(err)
+	}
+	leaseMap, ok := granted.Data["lease"].(map[string]any)
+	if !ok || leaseMap["id"] == "" {
+		t.Fatalf("missing .data.lease.id in %#v", granted)
 	}
 }

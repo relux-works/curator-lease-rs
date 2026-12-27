@@ -4438,6 +4438,10 @@ fn duration_exceeds_max_emits_structured_max_duration_hints() -> TestResult {
     assert_eq!(acq_refusal.code, "duration_exceeds_max");
     assert_eq!(acq_refusal.data["max_duration"], "30s");
     assert_eq!(acq_refusal.data["max_duration_ns"], 30 * SECOND);
+    assert_eq!(
+        acq_refusal.data["hint"],
+        "duration exceeds pool max_duration (30s); retry with --duration <= 30s or renew/split the lease"
+    );
     assert_eq!(acq_refusal.data["request"]["request_id"], "req-over");
     assert!(acq_refusal.data["lease"].is_null());
     assert!(acq_refusal.data["resource"].is_null());
@@ -4447,18 +4451,30 @@ fn duration_exceeds_max_emits_structured_max_duration_hints() -> TestResult {
     assert_eq!(replay.code, "duration_exceeds_max");
     assert_eq!(replay.data["max_duration"], "30s");
     assert_eq!(replay.data["max_duration_ns"], 30 * SECOND);
+    assert_eq!(replay.data["hint"], acq_refusal.data["hint"]);
     let cancel_replay = f.store.cancel("req-over");
     assert_eq!(cancel_replay.code, "duration_exceeds_max");
     assert_eq!(cancel_replay.data["max_duration"], "30s");
     assert_eq!(cancel_replay.data["max_duration_ns"], 30 * SECOND);
+    assert_eq!(cancel_replay.data["hint"], acq_refusal.data["hint"]);
 
-    // Distinct exit-5 refusals (wait_exceeds_max, adapter_required) remain clean without max_duration.
+    // wait_exceeds_max emits max_wait/max_wait_ns + hint without max_duration.
     let mut wait_over = input("req-wait-over", "qa.cap", true)?;
     wait_over.duration_ns = pos(10 * SECOND)?;
     wait_over.wait_spec = WaitSpec::Wait(pos(14_400 * SECOND + 1)?);
-    let wait_refusal = f.store.acquire(wait_over);
+    let wait_refusal = f.store.acquire(wait_over.clone());
     assert_eq!(wait_refusal.code, "wait_exceeds_max");
     assert!(!wait_refusal.data.contains_key("max_duration"));
+    assert_eq!(wait_refusal.data["max_wait"], "4h");
+    assert_eq!(wait_refusal.data["max_wait_ns"], 14_400 * SECOND);
+    assert_eq!(
+        wait_refusal.data["hint"],
+        "wait_timeout exceeds pool max_wait (4h); retry with --wait-timeout <= 4h"
+    );
+    let wait_replay = f.store.acquire(wait_over);
+    assert_eq!(wait_replay.code, "wait_exceeds_max");
+    assert_eq!(wait_replay.data["max_wait"], "4h");
+    assert_eq!(wait_replay.data["hint"], wait_refusal.data["hint"]);
 
     // Renew over single or total cap emits both max_duration and max_total_duration hints.
     let mut ok_req = input("req-ok", "qa.cap", false)?;
@@ -4471,6 +4487,10 @@ fn duration_exceeds_max_emits_structured_max_duration_hints() -> TestResult {
     assert_eq!(renew_single.data["max_duration_ns"], 30 * SECOND);
     assert_eq!(renew_single.data["max_total_duration"], "90s");
     assert_eq!(renew_single.data["max_total_duration_ns"], 90 * SECOND);
+    assert_eq!(
+        renew_single.data["hint"],
+        "duration exceeds pool max_duration (30s) or max_total_duration (90s); retry with --duration <= 30s within 90s total"
+    );
 
     f.clock.advance(25 * SECOND)?;
     success(f.store.renew(&lid, 30 * SECOND, None), "renewed")?;
@@ -4483,5 +4503,6 @@ fn duration_exceeds_max_emits_structured_max_duration_hints() -> TestResult {
     assert_eq!(renew_total.data["max_duration_ns"], 30 * SECOND);
     assert_eq!(renew_total.data["max_total_duration"], "90s");
     assert_eq!(renew_total.data["max_total_duration_ns"], 90 * SECOND);
+    assert_eq!(renew_total.data["hint"], renew_single.data["hint"]);
     Ok(())
 }

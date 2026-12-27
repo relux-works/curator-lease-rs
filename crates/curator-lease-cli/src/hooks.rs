@@ -1,6 +1,6 @@
 //! Integration ports. The CLI has no dependency on server or authstub implementations.
 use crate::{
-    cli::{env_value, error, write_response},
+    cli::{env_value, error},
     flags::{parse_config, parse_flags},
     transport::Cancellation,
 };
@@ -184,9 +184,19 @@ pub fn parse_serve_config(args: &[String]) -> Result<ServeConfig, &'static str> 
     Ok(config)
 }
 pub fn run_token(args: &[String], stdout: &mut dyn Write, hook: &dyn TokenHook) -> i32 {
+    run_token_with_stderr(args, stdout, &mut std::io::sink(), hook)
+}
+pub(crate) fn run_token_with_stderr(
+    args: &[String],
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    hook: &dyn TokenHook,
+) -> i32 {
     match parse_token_command(args) {
-        Ok(command) => write_response(stdout, &hook.execute(&command)),
-        Err(response) => write_response(stdout, &response),
+        Ok(command) => {
+            crate::cli::write_response_with_stderr(stdout, stderr, &hook.execute(&command))
+        }
+        Err(response) => crate::cli::write_response_with_stderr(stdout, stderr, &response),
     }
 }
 pub fn parse_token_command(args: &[String]) -> Result<TokenCommand, Box<WireResponse>> {

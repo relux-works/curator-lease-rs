@@ -445,8 +445,12 @@ fn serve_retains_paths_and_validates_before_startup() -> TestResult {
         assert!(hook.validated.get());
         assert_eq!(hook.served.get(), accept);
         assert_eq!(code, if accept { 0 } else { 2 });
-        assert!(err.is_empty());
-        if !accept {
+        if accept {
+            assert!(err.is_empty());
+        } else {
+            let err_str = String::from_utf8_lossy(&err);
+            assert!(err_str.contains("curator-lease: invalid_request:"));
+            assert!(!err_str.contains("missing-key"));
             assert_eq!(
                 serde_json::from_slice::<Value>(&out)?["code"],
                 "invalid_request"

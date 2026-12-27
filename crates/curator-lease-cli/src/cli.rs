@@ -46,13 +46,123 @@ fn json_line(value: &impl serde::Serialize) -> Result<Vec<u8>, serde_json::Error
     Ok(raw)
 }
 pub fn write_response(out: &mut dyn Write, response: &WireResponse) -> i32 {
+    write_response_with_stderr(out, &mut std::io::sink(), response)
+}
+
+fn valid_cli_duration_str<'a>(data: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+    data.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| parse_cli_duration(s).is_ok())
+}
+
+fn diagnostic_line(response: &WireResponse, exit_code: i32) -> Option<String> {
+    if !matches!(exit_code, 2 | 5) {
+        return None;
+    }
+    let code = response.code.as_deref().filter(|c| !c.is_empty())?;
+    let detail: String = match code {
+        "duration_exceeds_max" => {
+            match (
+                valid_cli_duration_str(&response.data, "max_duration"),
+                valid_cli_duration_str(&response.data, "max_total_duration"),
+            ) {
+                (Some(max), Some(max_total)) => format!(
+                    "duration exceeds pool max_duration ({max}) or max_total_duration ({max_total}); retry with --duration <= {max} within {max_total} total"
+                ),
+                (Some(max), None) => format!(
+                    "duration exceeds pool max_duration ({max}); retry with --duration <= {max} or renew/split the lease"
+                ),
+                _ => "duration exceeds pool max_duration; run 'curator-lease pool list' to inspect pool limits".into(),
+            }
+        }
+        "wait_exceeds_max" => match valid_cli_duration_str(&response.data, "max_wait") {
+            Some(max_wait) => format!(
+                "wait_timeout exceeds pool max_wait ({max_wait}); retry with --wait-timeout <= {max_wait}"
+            ),
+            None => "wait_timeout exceeds pool max_wait; run 'curator-lease pool list' to inspect pool limits".into(),
+        },
+        "adapter_required" => {
+            "command-mode pools require an adapter; choose a manual pool ('curator-lease pool list')".into()
+        }
+        "pool_disabled" => {
+            "all resources in pool are disabled; inspect with 'curator-lease resource list'".into()
+        }
+        "queue_sequence_exhausted" => "pool queue sequence exhausted".into(),
+        "request_id_conflict" => {
+            "request_id already exists with different parameters; use a new --request-id or inspect 'curator-lease lease status'".into()
+        }
+        "duplicate_resource_id" => {
+            "resource ID already exists; inspect with 'curator-lease resource list'".into()
+        }
+        "pool_mode_mismatch" => {
+            "resource mode conflicts with existing pool mode; inspect with 'curator-lease pool list'".into()
+        }
+        "invalid_transition" => {
+            "resource or lease state does not permit this operation; inspect current state first".into()
+        }
+        "request_not_cancellable" => {
+            "request is no longer queued; inspect with 'curator-lease lease status --request-id <id> --json'".into()
+        }
+        "invalid_duration" => {
+            "use a positive duration like 15m or 30s (units: ns, us, ms, s, m, h)".into()
+        }
+        "invalid_wait_mode" => {
+            "specify either --no-wait or --wait --wait-timeout <dur>".into()
+        }
+        "invalid_wait_timeout" => {
+            "--wait requires --wait-timeout <dur> (disallowed with --no-wait)".into()
+        }
+        "invalid_tag" => {
+            "pass a valid pool tag (--tag <tag>); run 'curator-lease pool list' to see pools".into()
+        }
+        "invalid_requester_id" => {
+            "pass a valid --requester-id <id> (or authenticate with a bearer token)".into()
+        }
+        "invalid_lease_id" => {
+            "pass a 32-hex lease ID via --id <lease-id> (from .data.lease.id)".into()
+        }
+        "invalid_request" => match response.op.as_str() {
+            "lease.acquire" => {
+                "usage: curator-lease lease request --tag <tag> --duration <dur> (--no-wait | --wait --wait-timeout <dur>) --requester-id <id> --json".into()
+            }
+            "lease.release" => LEASE_RELEASE_HINT.into(),
+            "lease.renew" => {
+                "usage: curator-lease lease renew --id <lease-id> --duration <dur> --json".into()
+            }
+            "lease.evict" => {
+                "usage: curator-lease lease evict --id <lease-id> --requester-id <id> --json".into()
+            }
+            "lease.wait" => "usage: curator-lease lease wait --request-id <id> --json".into(),
+            "lease.cancel" => "usage: curator-lease lease cancel --request-id <id> --json".into(),
+            "lease.status" => {
+                "usage: curator-lease lease status (--id <lease-id> | --request-id <id>) --json".into()
+            }
+            "cli" => "unknown command or invalid flags; run 'curator-lease --help'".into(),
+            _ => "run 'curator-lease --help' for usage".into(),
+        },
+        _ => "run 'curator-lease --help' for usage".into(),
+    };
+    Some(format!("curator-lease: {code}: {detail}\n"))
+}
+
+pub(crate) fn write_response_with_stderr(
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+    response: &WireResponse,
+) -> i32 {
     let Ok(raw) = json_line(response) else {
         return 69;
     };
     if out.write_all(&raw).is_err() {
         return 69;
     }
-    cli_exit_status_for_code(response.code.as_deref().unwrap_or(""))
+    let _ = out.flush();
+    let status = cli_exit_status_for_code(response.code.as_deref().unwrap_or(""));
+    if let Some(line) = diagnostic_line(response, status) {
+        let _ = err.write_all(line.as_bytes());
+        let _ = err.flush();
+    }
+    status
 }
 const MAX_LIST_PAGES: usize = 1_000;
 const LIST_PAGE_LIMIT: i64 = 200;
@@ -70,8 +180,9 @@ fn valid_list_error(response: &WireResponse) -> bool {
     response.data.is_empty()
 }
 
-pub(crate) fn write_cli_response(
+pub(crate) fn write_cli_response_with_stderr(
     out: &mut dyn Write,
+    err: &mut dyn Write,
     response: &WireResponse,
     json_output: bool,
     expected_tag: Option<&str>,
@@ -79,16 +190,21 @@ pub(crate) fn write_cli_response(
     if response.state == "error" {
         if matches!(response.op.as_str(), "pool.list" | "resource.list") {
             return if valid_list_error(response) {
-                write_response(out, response)
+                write_response_with_stderr(out, err, response)
             } else {
-                write_response(out, &error(&response.op, None, "storage_unavailable"))
+                write_response_with_stderr(
+                    out,
+                    err,
+                    &error(&response.op, None, "storage_unavailable"),
+                )
             };
         }
         if response.code.as_deref().is_some_and(|c| !c.is_empty()) {
-            return write_response(out, response);
+            return write_response_with_stderr(out, err, response);
         }
-        return write_response(
+        return write_response_with_stderr(
             out,
+            err,
             &error(
                 &response.op,
                 response.request_id.clone(),
@@ -98,7 +214,11 @@ pub(crate) fn write_cli_response(
     }
     if matches!(response.op.as_str(), "pool.list" | "resource.list") {
         if response.state != "ok" || response.code.is_some() || response.request_id.is_some() {
-            return write_response(out, &error(&response.op, None, "storage_unavailable"));
+            return write_response_with_stderr(
+                out,
+                err,
+                &error(&response.op, None, "storage_unavailable"),
+            );
         }
         let validated = match response.op.as_str() {
             "pool.list" => crate::format::validate_pools_response(response).and_then(|pools| {
@@ -119,13 +239,16 @@ pub(crate) fn write_cli_response(
             _ => Ok(()),
         };
         return match validated {
-            Ok(()) if json_output => write_response(out, response),
-            Ok(()) => 0,
+            Ok(()) if json_output => write_response_with_stderr(out, err, response),
+            Ok(()) => {
+                let _ = out.flush();
+                0
+            }
             Err("write_failed") => 69,
-            Err(code) => write_response(out, &error(&response.op, None, code)),
+            Err(code) => write_response_with_stderr(out, err, &error(&response.op, None, code)),
         };
     }
-    write_response(out, response)
+    write_response_with_stderr(out, err, response)
 }
 
 fn exchange_list_all(
@@ -753,11 +876,52 @@ pub fn run_at_socket(
     token: &str,
     cancellation: &Cancellation,
 ) -> i32 {
-    run_rpc(args, stdout, token, cancellation, &UnixClient::new(socket))
+    run_at_socket_with_stderr(
+        args,
+        stdout,
+        &mut std::io::sink(),
+        socket,
+        token,
+        cancellation,
+    )
+}
+pub fn run_at_socket_with_stderr(
+    args: &[String],
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    socket: &Path,
+    token: &str,
+    cancellation: &Cancellation,
+) -> i32 {
+    run_rpc_with_stderr(
+        args,
+        stdout,
+        stderr,
+        token,
+        cancellation,
+        &UnixClient::new(socket),
+    )
 }
 pub fn run_rpc(
     args: &[String],
     stdout: &mut dyn Write,
+    token: &str,
+    cancellation: &Cancellation,
+    transport: &dyn TransportClient,
+) -> i32 {
+    run_rpc_with_stderr(
+        args,
+        stdout,
+        &mut std::io::sink(),
+        token,
+        cancellation,
+        transport,
+    )
+}
+pub fn run_rpc_with_stderr(
+    args: &[String],
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
     token: &str,
     cancellation: &Cancellation,
     transport: &dyn TransportClient,
@@ -785,7 +949,13 @@ pub fn run_rpc(
             }
             Err(response) => (*response, true, None),
         };
-    write_cli_response(stdout, &response, json_output, expected_tag.as_deref())
+    write_cli_response_with_stderr(
+        stdout,
+        stderr,
+        &response,
+        json_output,
+        expected_tag.as_deref(),
+    )
 }
 #[allow(clippy::too_many_arguments)]
 pub fn run_with_hooks(
@@ -812,12 +982,18 @@ pub fn run_with_hooks(
             return match crate::hooks::parse_serve_config(&args[1..]) {
                 Ok(config) => match serve.validate(&config) {
                     Ok(()) => serve.serve(&config, cancellation, stderr),
-                    Err(_) => write_response(stdout, &error("cli", None, "invalid_request")),
+                    Err(_) => write_response_with_stderr(
+                        stdout,
+                        stderr,
+                        &error("cli", None, "invalid_request"),
+                    ),
                 },
-                Err(code) => write_response(stdout, &error("cli", None, code)),
+                Err(code) => write_response_with_stderr(stdout, stderr, &error("cli", None, code)),
             };
         }
-        "token" => return crate::hooks::run_token(&args[1..], stdout, token_hook),
+        "token" => {
+            return crate::hooks::run_token_with_stderr(&args[1..], stdout, stderr, token_hook);
+        }
         "auth" => return crate::sso_auth_cmd::run(&args[1..], base_url, token, stdout, stderr),
         "sso" => return crate::sso_admin_cmd::run(&args[1..], base_url, token, stdout, stderr),
         _ => {}
@@ -835,10 +1011,10 @@ pub fn run_with_hooks(
     let Ok((args, url, mut token, session_file, consumed_url)) =
         extract_transport_flags_with_meta(args, base_url, token)
     else {
-        return write_response(stdout, &error("cli", None, "invalid_request"));
+        return write_response_with_stderr(stdout, stderr, &error("cli", None, "invalid_request"));
     };
     if consumed_url && !crate::transport::valid_http_base_url(&url) {
-        return write_response(stdout, &error("cli", None, "invalid_request"));
+        return write_response_with_stderr(stdout, stderr, &error("cli", None, "invalid_request"));
     }
     if let Some(code) = crate::help::try_render_explicit(&args, stdout) {
         return code;
@@ -860,7 +1036,11 @@ pub fn run_with_hooks(
     }
     if !url.is_empty() {
         if !crate::transport::valid_http_base_url(&url) || args.is_empty() {
-            return write_response(stdout, &error("cli", None, "invalid_request"));
+            return write_response_with_stderr(
+                stdout,
+                stderr,
+                &error("cli", None, "invalid_request"),
+            );
         }
         let cached = match crate::sso_auth_cmd::resolve_bearer(&url, &token, &session_file, stderr)
         {
@@ -868,18 +1048,32 @@ pub fn run_with_hooks(
                 token = resolved;
                 cached
             }
-            Err(_) => return write_response(stdout, &error("cli", None, "permissions_invalid")),
+            Err(_) => {
+                return write_response_with_stderr(
+                    stdout,
+                    stderr,
+                    &error("cli", None, "permissions_invalid"),
+                );
+            }
         };
         let (mut request, json_output) = match build_request_with_format(&args, !token.is_empty()) {
             Ok(built) => built,
-            Err(response) => return write_response(stdout, &response),
+            Err(response) => return write_response_with_stderr(stdout, stderr, &response),
         };
         if cancellation.is_cancelled() {
-            return write_response(stdout, &crate::transport::interrupted(&request, false));
+            return write_response_with_stderr(
+                stdout,
+                stderr,
+                &crate::transport::interrupted(&request, false),
+            );
         }
         crate::sso_auth_cmd::inspect_bearer(&url, &token, cached.as_ref(), cancellation, stderr);
         if cancellation.is_cancelled() {
-            return write_response(stdout, &crate::transport::interrupted(&request, false));
+            return write_response_with_stderr(
+                stdout,
+                stderr,
+                &crate::transport::interrupted(&request, false),
+            );
         }
         if !token.is_empty() {
             request.auth_token = Some(token.clone());
@@ -894,19 +1088,26 @@ pub fn run_with_hooks(
             None
         };
         let client = HttpClient::new(&url, &token);
-        write_cli_response(
+        write_cli_response_with_stderr(
             stdout,
+            stderr,
             &exchange_list_all(&request, &client, cancellation),
             json_output,
             expected_tag.as_deref(),
         )
     } else {
         if !session_file.is_empty() {
-            return write_response(stdout, &error("cli", None, "invalid_request"));
+            return write_response_with_stderr(
+                stdout,
+                stderr,
+                &error("cli", None, "invalid_request"),
+            );
         }
         match crate::launch_agent::default_socket_path() {
-            Ok(socket) => run_at_socket(&args, stdout, &socket, &token, cancellation),
-            Err(code) => write_response(stdout, &error("cli", None, code)),
+            Ok(socket) => {
+                run_at_socket_with_stderr(&args, stdout, stderr, &socket, &token, cancellation)
+            }
+            Err(code) => write_response_with_stderr(stdout, stderr, &error("cli", None, code)),
         }
     }
 }

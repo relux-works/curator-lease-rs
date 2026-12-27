@@ -64,9 +64,12 @@ func (s *Store) Renew(leaseID string, durationNS int64, requesterID *string) (st
 		}
 		if durationNS > policy.maxLeaseNS || sample.MonotonicNS < 0 || durationNS > math.MaxInt64-sample.MonotonicNS {
 			state, code = "error", "duration_exceeds_max"
-			data["max_duration"] = formatCLIDuration(policy.maxLeaseNS)
+			max := formatCLIDuration(policy.maxLeaseNS)
+			maxTotal := formatCLIDuration(policy.maxTotalLeaseNS)
+			data["hint"] = "duration exceeds pool max_duration (" + max + ") or max_total_duration (" + maxTotal + "); retry with --duration <= " + max + " within " + maxTotal + " total"
+			data["max_duration"] = max
 			data["max_duration_ns"] = policy.maxLeaseNS
-			data["max_total_duration"] = formatCLIDuration(policy.maxTotalLeaseNS)
+			data["max_total_duration"] = maxTotal
 			data["max_total_duration_ns"] = policy.maxTotalLeaseNS
 			return nil
 		}
@@ -83,9 +86,12 @@ func (s *Store) Renew(leaseID string, durationNS int64, requesterID *string) (st
 		}
 		if grantedMono < 0 || newHardEnd < grantedMono || newHardEnd-grantedMono > policy.maxTotalLeaseNS {
 			state, code = "error", "duration_exceeds_max"
-			data["max_duration"] = formatCLIDuration(policy.maxLeaseNS)
+			max := formatCLIDuration(policy.maxLeaseNS)
+			maxTotal := formatCLIDuration(policy.maxTotalLeaseNS)
+			data["hint"] = "duration exceeds pool max_duration (" + max + ") or max_total_duration (" + maxTotal + "); retry with --duration <= " + max + " within " + maxTotal + " total"
+			data["max_duration"] = max
 			data["max_duration_ns"] = policy.maxLeaseNS
-			data["max_total_duration"] = formatCLIDuration(policy.maxTotalLeaseNS)
+			data["max_total_duration"] = maxTotal
 			data["max_total_duration_ns"] = policy.maxTotalLeaseNS
 			return nil
 		}

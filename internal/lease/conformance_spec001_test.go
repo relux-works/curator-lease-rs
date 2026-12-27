@@ -122,7 +122,7 @@ func TestC1PoolPolicyAndLeaseRenewal(t *testing.T) {
 	}
 	clock.set(hardEndSampleAfter(hardEndBaseSample(), 80*time.Second, 80*time.Second))
 	refused := directRequest(t, server, "lease.renew", "", map[string]any{"lease_id": lease.ID, "duration_ns": int64(30 * time.Second)})
-	if refused.Code != "duration_exceeds_max" || len(refused.Data) != 7 || refused.Data["max_duration"] != "30s" || refused.Data["max_duration_ns"] != int64(30*time.Second) || refused.Data["max_total_duration"] != "90s" || refused.Data["max_total_duration_ns"] != int64(90*time.Second) {
+	if refused.Code != "duration_exceeds_max" || len(refused.Data) != 8 || refused.Data["max_duration"] != "30s" || refused.Data["max_duration_ns"] != int64(30*time.Second) || refused.Data["max_total_duration"] != "90s" || refused.Data["max_total_duration_ns"] != int64(90*time.Second) || refused.Data["hint"] == "" {
 		t.Fatalf("total cap refusal=%#v", refused)
 	}
 	invalid := directRequest(t, server, "pool.configure", "", map[string]any{"tag": "build-host.go-test", "requester_id": "admin", "max_lease_ns": int64(90 * time.Second), "max_total_lease_ns": int64(20 * time.Second)})

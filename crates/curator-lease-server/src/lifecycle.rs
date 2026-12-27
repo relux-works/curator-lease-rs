@@ -318,15 +318,17 @@ pub(crate) fn renew(store: &Store, id: &str, duration: i64, caller: Option<&str>
             Ok(v) => v,
             Err(e) => {
                 if e == CoreError::DurationExceedsMax {
+                    let max = format_cli_duration(p.max_lease_ns);
+                    let max_total = format_cli_duration(p.max_total_lease_ns);
                     data.insert(
-                        "max_duration".into(),
-                        Value::String(format_cli_duration(p.max_lease_ns)),
+                        "hint".into(),
+                        Value::String(format!(
+                            "duration exceeds pool max_duration ({max}) or max_total_duration ({max_total}); retry with --duration <= {max} within {max_total} total"
+                        )),
                     );
+                    data.insert("max_duration".into(), Value::String(max));
                     data.insert("max_duration_ns".into(), Value::from(p.max_lease_ns));
-                    data.insert(
-                        "max_total_duration".into(),
-                        Value::String(format_cli_duration(p.max_total_lease_ns)),
-                    );
+                    data.insert("max_total_duration".into(), Value::String(max_total));
                     data.insert(
                         "max_total_duration_ns".into(),
                         Value::from(p.max_total_lease_ns),
@@ -411,13 +413,32 @@ pub(crate) fn cancel(store: &Store, id: &str) -> StoreOutcome {
             stored_refusal,
         ) {
             let mut data = request_result(db, id)?;
-            if e == CoreError::DurationExceedsMax {
-                let p = policy::effective(db, &req.tag, req.class.as_deref())?;
-                data.insert(
-                    "max_duration".into(),
-                    Value::String(format_cli_duration(p.max_lease_ns)),
-                );
-                data.insert("max_duration_ns".into(), Value::from(p.max_lease_ns));
+            match e {
+                CoreError::DurationExceedsMax => {
+                    let p = policy::effective(db, &req.tag, req.class.as_deref())?;
+                    let max = format_cli_duration(p.max_lease_ns);
+                    data.insert(
+                        "hint".into(),
+                        Value::String(format!(
+                            "duration exceeds pool max_duration ({max}); retry with --duration <= {max} or renew/split the lease"
+                        )),
+                    );
+                    data.insert("max_duration".into(), Value::String(max));
+                    data.insert("max_duration_ns".into(), Value::from(p.max_lease_ns));
+                }
+                CoreError::WaitExceedsMax => {
+                    let p = policy::effective(db, &req.tag, req.class.as_deref())?;
+                    let max_wait = format_cli_duration(p.max_wait_ns);
+                    data.insert(
+                        "hint".into(),
+                        Value::String(format!(
+                            "wait_timeout exceeds pool max_wait ({max_wait}); retry with --wait-timeout <= {max_wait}"
+                        )),
+                    );
+                    data.insert("max_wait".into(), Value::String(max_wait));
+                    data.insert("max_wait_ns".into(), Value::from(p.max_wait_ns));
+                }
+                _ => {}
             }
             return Ok(StoreOutcome::error_with_data(core_error_code(e), data));
         }
