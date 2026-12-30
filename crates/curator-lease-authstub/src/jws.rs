@@ -28,7 +28,7 @@ pub struct SignOptions<'a> {
     pub kid: Option<&'a str>,
 }
 
-/// Key IDs match Go `internal/authstub` (`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, 1..=64 ASCII bytes).
+/// Key IDs match the canonical grammar (`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, 1..=64 ASCII bytes).
 pub fn validate_key_id(kid: &str) -> bool {
     let bytes = kid.as_bytes();
     if bytes.is_empty() || bytes.len() > 64 {

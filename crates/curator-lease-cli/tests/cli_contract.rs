@@ -1988,3 +1988,338 @@ fn exit_2_and_5_emit_dynamic_hints_and_help_recipe() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn cli_19_ops_flag_wire_and_refusal_matrix() -> TestResult {
+    let fixture = common::HttpFixture::new(|r| {
+        let mut value = json!({
+            "version": 1,
+            "type": "response",
+            "op": r.body["op"],
+            "state": "ok",
+            "data": r.body["data"]
+        });
+        if let Some(id) = r
+            .body
+            .get("request_id")
+            .or_else(|| r.body["data"].get("request_id"))
+        {
+            value["request_id"] = id.clone();
+        }
+        (200, value)
+    })?;
+    let cases: [(&str, Vec<String>); 19] = [
+        (
+            "resource.add",
+            args(&[
+                "resource",
+                "add",
+                "--tag",
+                "qa.pool",
+                "--id",
+                "qa-01",
+                "--mode",
+                "manual",
+                "--requester-id",
+                "opaque caller:<&> λ",
+                "--json",
+            ]),
+        ),
+        (
+            "resource.disable",
+            args(&["resource", "disable", "--id", "qa-01", "--json"]),
+        ),
+        (
+            "resource.enable",
+            args(&["resource", "enable", "--id", "qa-01", "--json"]),
+        ),
+        (
+            "resource.recover",
+            args(&[
+                "resource",
+                "recover",
+                "--id",
+                "qa-01",
+                "--confirm-stopped",
+                "--json",
+            ]),
+        ),
+        (
+            "lease.acquire",
+            args(&[
+                "lease",
+                "request",
+                "--tag",
+                "qa.pool",
+                "--duration",
+                "30s",
+                "--wait",
+                "--wait-timeout",
+                "1m",
+                "--request-id",
+                "matrix-req",
+                "--json",
+            ]),
+        ),
+        (
+            "lease.wait",
+            args(&["lease", "wait", "--request-id", "matrix-req", "--json"]),
+        ),
+        (
+            "lease.cancel",
+            args(&["lease", "cancel", "--request-id", "matrix-req", "--json"]),
+        ),
+        (
+            "lease.status",
+            args(&["lease", "status", "--request-id", "matrix-req", "--json"]),
+        ),
+        (
+            "lease.release",
+            args(&[
+                "lease",
+                "release",
+                "--id",
+                "00000000000000000000000000000001",
+                "--json",
+            ]),
+        ),
+        (
+            "lease.renew",
+            args(&[
+                "lease",
+                "renew",
+                "--id",
+                "00000000000000000000000000000001",
+                "--duration",
+                "1s",
+                "--json",
+            ]),
+        ),
+        (
+            "lease.evict",
+            args(&[
+                "lease",
+                "evict",
+                "--id",
+                "00000000000000000000000000000001",
+                "--reason",
+                "preempt",
+                "--json",
+            ]),
+        ),
+        (
+            "pool.configure",
+            args(&[
+                "pool",
+                "configure",
+                "--tag",
+                "qa.pool",
+                "--max-lease",
+                "1m",
+                "--max-total-lease",
+                "4m",
+                "--max-wait",
+                "4h",
+                "--priority",
+                "2",
+                "--max-active",
+                "1",
+                "--json",
+            ]),
+        ),
+        (
+            "eviction.list",
+            args(&["eviction", "list", "--limit", "20", "--json"]),
+        ),
+        (
+            "rbac.grant",
+            args(&[
+                "rbac",
+                "grant",
+                "--subject",
+                "matrix-user",
+                "--role",
+                "consumer",
+                "--scope",
+                "tag:qa.pool",
+                "--json",
+            ]),
+        ),
+        (
+            "rbac.revoke",
+            args(&[
+                "rbac",
+                "revoke",
+                "--subject",
+                "matrix-user",
+                "--role",
+                "consumer",
+                "--scope",
+                "tag:qa.pool",
+                "--json",
+            ]),
+        ),
+        ("rbac.list", args(&["rbac", "list", "--json"])),
+        ("service.status", args(&["service", "status", "--json"])),
+        (
+            "queue.status",
+            args(&["queue", "status", "--tag", "qa.pool", "--json"]),
+        ),
+        ("audit.list", args(&["history", "--limit", "20", "--json"])),
+    ];
+
+    for (expected_op, argv) in cases {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run_at_url(&argv, &mut out, &mut err, &fixture.url, "fixture-token");
+        assert_eq!(code, 0, "{argv:?}: {}", String::from_utf8_lossy(&out));
+        assert!(err.is_empty(), "{argv:?} emitted stderr");
+        let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+        assert_eq!(parsed["op"], expected_op);
+        assert_eq!(parsed["state"], "ok");
+
+        // Missing --json fails exit 2 (plain `service status` selects LaunchAgent status).
+        if argv.first().map(String::as_str) != Some("service") {
+            let mut missing = argv.clone();
+            missing.retain(|s| s != "--json");
+            let mut out = Vec::new();
+            let mut err = Vec::new();
+            let code = run_at_url(&missing, &mut out, &mut err, &fixture.url, "fixture-token");
+            assert_eq!(code, 2, "missing --json for {expected_op}");
+            let parsed: serde_json::Value = serde_json::from_slice(&out)?;
+            assert_eq!(parsed["op"], expected_op);
+            assert_eq!(parsed["code"], "invalid_request");
+        }
+
+        // Duplicate --json and unknown flags fail exit 2 with zero reflection of private values.
+        for extra in [
+            &["--json"][..],
+            &["--unknown=private-value"],
+            &["--unknown", "--request-id", "private-value"],
+        ] {
+            let mut bad = argv.clone();
+            bad.extend(args(extra));
+            let mut out = Vec::new();
+            let mut err = Vec::new();
+            let code = run_at_url(&bad, &mut out, &mut err, &fixture.url, "fixture-token");
+            assert_eq!(code, 2, "{bad:?}");
+            let out_s = String::from_utf8(out)?;
+            let err_s = String::from_utf8(err)?;
+            assert!(!out_s.contains("private-value"), "stdout leaked: {out_s}");
+            assert!(!err_s.contains("private-value"), "stderr leaked: {err_s}");
+            let parsed: serde_json::Value = serde_json::from_str(&out_s)?;
+            assert_eq!(parsed["op"], expected_op);
+            assert_eq!(parsed["code"], "invalid_request");
+        }
+    }
+
+    // Valid `--lease-id` alias on `lease release` succeeds (exit 0) over wire.
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let code = run_at_url(
+        &args(&[
+            "lease",
+            "release",
+            "--lease-id",
+            "00000000000000000000000000000001",
+            "--json",
+        ]),
+        &mut out,
+        &mut err,
+        &fixture.url,
+        "fixture-token",
+    );
+    assert_eq!(code, 0, "--lease-id alias failed");
+    assert!(err.is_empty());
+    let alias_resp: serde_json::Value = serde_json::from_slice(&out)?;
+    assert_eq!(alias_resp["op"], "lease.release");
+    assert_eq!(
+        alias_resp["data"]["lease_id"],
+        "00000000000000000000000000000001"
+    );
+
+    // Additional conflicting / malformed flag, positional-secret, token, and serve refusals.
+    for (argv, expected_op, forbidden_secret) in [
+        (
+            args(&[
+                "lease",
+                "wait",
+                "--request-id",
+                "first",
+                "--request-id",
+                "second",
+                "--json",
+            ]),
+            "lease.wait",
+            None,
+        ),
+        (
+            args(&[
+                "lease",
+                "status",
+                "--request-id",
+                "first",
+                "--id",
+                "00000000000000000000000000000001",
+                "--json",
+            ]),
+            "lease.status",
+            None,
+        ),
+        (
+            args(&[
+                "lease",
+                "release",
+                "--id",
+                "00000000000000000000000000000001",
+                "--lease-id",
+                "00000000000000000000000000000002",
+                "--json",
+            ]),
+            "lease.release",
+            None,
+        ),
+        (
+            args(&["lease", "release", "positional-secret", "--json"]),
+            "lease.release",
+            Some("positional-secret"),
+        ),
+        (
+            args(&["lease", "release", "positional-secret"]),
+            "lease.release",
+            Some("positional-secret"),
+        ),
+        (args(&["token", "issue", "--json"]), "token.issue", None),
+        (args(&["token", "verify", "--json"]), "token.verify", None),
+        (args(&["token", "keygen", "--json"]), "token.keygen", None),
+    ] {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run_at_url(&argv, &mut out, &mut err, &fixture.url, "fixture-token");
+        assert_eq!(code, 2, "{argv:?}");
+        let out_s = String::from_utf8(out)?;
+        let err_s = String::from_utf8(err)?;
+        if let Some(secret) = forbidden_secret {
+            assert!(!out_s.contains(secret), "stdout leaked {secret}: {out_s}");
+            assert!(!err_s.contains(secret), "stderr leaked {secret}: {err_s}");
+        }
+        let parsed: serde_json::Value = serde_json::from_str(&out_s)?;
+        assert_eq!(parsed["op"], expected_op);
+        assert_eq!(parsed["code"], "invalid_request");
+    }
+
+    // `serve --unknown=private-value` fails exit 2 without reflecting the secret on stdout/stderr.
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let code = run_at_url(
+        &args(&["serve", "--unknown=private-value"]),
+        &mut out,
+        &mut err,
+        &fixture.url,
+        "fixture-token",
+    );
+    assert_eq!(code, 2);
+    assert!(!String::from_utf8_lossy(&out).contains("private-value"));
+    assert!(!String::from_utf8_lossy(&err).contains("private-value"));
+    fixture.finish()
+}

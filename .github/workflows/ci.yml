@@ -1,4 +1,9 @@
-name: Go CI
+name: Rust Hygiene CI
+
+# Hosted GitHub Actions runs zero-network formatting and static hygiene checks.
+# Full Rust + Lean 4 verification (`make verify-all REMOTE=<build-host> REV=<oid>`)
+# runs on a leased build host via `rust-test` because workspace dependencies include
+# private registry/SSO SDK crates unavailable to unauthenticated public runners.
 
 on:
   pull_request:
@@ -12,10 +17,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Go checks (${{ matrix.os }})
-    env:
-      CGO_ENABLED: "1"
+  hygiene:
+    name: Rust formatting and hygiene (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -27,16 +30,14 @@ jobs:
       - name: Check out source
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - name: Set up the pinned Go toolchain
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - name: Set up pinned Rust formatter toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
-          go-version-file: go.mod
+          toolchain: "1.100.1"
+          components: rustfmt
 
-      - name: Check Go formatting
-        run: test -z "$(gofmt -l cmd internal)"
+      - name: Check Rust formatting (Edition 2024)
+        run: rustfmt --edition 2024 --check $(find crates -name '*.rs' | sort)
 
-      - name: Run go vet
-        run: go vet ./...
-
-      - name: Run race-enabled tests
-        run: go test -race -count=1 -v ./...
+      - name: Verify no retired Go source files remain
+        run: test -z "$(git ls-files -- '*.go')"

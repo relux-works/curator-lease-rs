@@ -7,13 +7,13 @@ RUST_TEST_TIMEOUT ?= 600
 PROOF_TREE_FLAGS ?= --strict-fspec --strict-shell-seam
 
 .PHONY: spec-sync fmt lint test prop security miri proof proof-tree verify-proof-tree \
-	verify-lean verify-all proof-attest proof-compare vet go-test build conformance
+	verify-lean verify-all proof-attest proof-compare vet build conformance
 
 spec-sync:
 	axiloom spec sync --commit
 
 fmt:
-	gofmt -w cmd internal && cargo fmt --all
+	cargo fmt --all
 
 # Quote paths and values that are passed as single shell arguments.
 shell-quote = '$(subst ','"'"',$(1))'
@@ -53,12 +53,8 @@ proof-compare:
 	$(call run-rust-test,proof-tree $(PROOF_TREE_FLAGS) --compare-attestation lean/proof-attestation.json)
 
 vet: lint
-	go vet ./...
-
-go-test:
-	go vet ./... && CGO_ENABLED=1 go test -race -count=1 ./...
 
 conformance: test
 
 build:
-	go build ./... && cargo build --release --bins
+	cargo build --release --bins

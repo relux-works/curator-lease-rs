@@ -1,14 +1,14 @@
-# SPEC-001: Haligward Lease v4 Core Pool/Lease FSM, SQLite v4 Store, Dual HTTP/Unix Transport & Active Expiry Eviction Hooks
+# SPEC-001: Curator Lease v4 Core Pool/Lease FSM, SQLite v4 Store, Dual HTTP/Unix Transport & Active Expiry Eviction Hooks
 
-<!-- axiloom-spec-sync: key=SPEC-001 type=spec state=accepted rev_no=11 rev_id=rev_pfwo7wg4hopqj4xbu6aezsptrm -->
+<!-- axiloom-spec-sync: key=SPEC-001 type=spec state=accepted rev_no=14 rev_id=rev_o3em75zl2ap2cdcwsicc7qmunq -->
 
-> **Key:** `SPEC-001` · **Type:** `spec` · **State:** `accepted` · **Support:** `supported` · **Revision:** `r11` (`rev_pfwo7wg4hopqj4xbu6aezsptrm`)
+> **Key:** `SPEC-001` · **Type:** `spec` · **State:** `accepted` · **Support:** `supported` · **Revision:** `r14` (`rev_o3em75zl2ap2cdcwsicc7qmunq`)
 > **Grounded On:** [AXIOM-001](./AXIOM-001.md), [FSPEC-001](./FSPEC-001.md)
 > **Supports:** [CONF-001](./CONF-001.md), [SPEC-003](./SPEC-003.md), [SPEC-004](./SPEC-004.md)
 
 ## 1. Abstract, Scope & Non-Goals
 
-This specification normatively defines the **Haligward Lease v4** core resource and slot leasing protocol, state machines, SQLite schema v4 persistence and transactional migration, monotonic deadline scheduling, dual local Unix-domain socket and cross-machine HTTP/JSON transport, dynamic per-pool policies, lease renewal, administrative force-eviction, active expiry/eviction notification hooks, and deterministic refusal contracts.
+This specification normatively defines the **Curator Lease v4** (formerly Haligward Lease) core resource and slot leasing protocol, state machines, SQLite schema v4 persistence and transactional migration, monotonic deadline scheduling, dual local Unix-domain socket and cross-machine HTTP/JSON transport, dynamic per-pool policies, lease renewal, administrative force-eviction, active expiry/eviction notification hooks, and deterministic refusal contracts.
 
 The key words `MUST`, `MUST NOT`, `REQUIRED`, `SHALL`, `SHALL NOT`, `SHOULD`, `SHOULD NOT`, `RECOMMENDED`, `NOT RECOMMENDED`, `MAY`, and `OPTIONAL` in this document are to be interpreted as described in BCP 14 [RFC 2119] [RFC 8174] when, and only when, they appear in all capitals, as shown here.
 
@@ -20,7 +20,7 @@ The key words `MUST`, `MUST NOT`, `REQUIRED`, `SHALL`, `SHALL NOT`, `SHOULD`, `S
 
 ### 1.2 Non-Goals & Out-of-Scope Sibling Subsystems
 - **External Identity, SSO & RBAC Policy Verification** (`SPEC-002`, `SPEC-003`): Authentication and authorization run through abstract verifier/authorizer boundaries; external SSO registries and hardware signers (for example, SealLink SSO) are out of scope for this document.
-- **Supervised Session Host** (out of scope; non-normative example: Haligward Sanctuary): Haligward Lease interacts only through the abstract `SessionNotifier` port `Notify(ctx, executionID, noticeID, ref, prompt) error` or an allowlisted/resolved CLI invocation `enqueue --execution <exec> --id <id> --ref <ref> --prompt <json>` with zero shell interpretation.
+- **Supervised Session Host** (out of scope; non-normative example: Haligward Sanctuary): Curator Lease interacts only through the abstract `SanctuaryNotifier` port (`SanctuaryNotifier::notify(&self, target, notice, prompt) -> Result<(), String>`) or a resolved direct CLI invocation `enqueue --execution <exec> --id <id> --ref <ref> --prompt <json>` with zero shell interpretation.
 - **Process Containment / Command Execution Adapter** (out of scope, `HL-FSM-006 [open]`): Full-tree process stop proof and `lease run` execution for `command`-mode pools are out of scope; raw acquisition of any `command`-mode pool MUST fail closed with `adapter_required`.
 - **Multi-Master Distributed Consensus / Network Filesystems**: State MUST reside on local POSIX storage owned by one non-root OS UID; multi-resource atomic bundles, recurring calendars, and automatic hardware power-cycling are excluded.
 
@@ -40,7 +40,7 @@ Implementations MUST fail closed on any rule tagged `[open]`.
 | --- | --- | --- |
 | `HL-NET-001` | `decided` | `serve` MUST expose the local Unix socket and MAY concurrently expose `--listen <host:port>` with optional TLS 1.2+ / mTLS (`--tls-cert`, `--tls-key`, `--tls-client-ca`). |
 | `HL-NET-002` | `decided` | HTTP listener MUST expose public `GET /healthz`, `POST /v1/rpc`, and the closed `/v1/*` REST routes dispatching through the exact same validated core and RBAC gate. |
-| `HL-NET-003` | `decided` | CLI MUST route over HTTP/JSON when `--url` or `HALIGWARD_LEASE_URL` (with compat fallbacks) is set and over the local Unix socket otherwise, with identical JSON schemas and exit codes. |
+| `HL-NET-003` | `decided` | CLI MUST route over HTTP/JSON when `--url` or `CURATOR_LEASE_URL` (with compat fallbacks) is set and over the local Unix socket otherwise, with identical normalized JSON schemas and exit codes for equivalent operations and exact transport-specific refusal envelopes. |
 | `HL-NET-004` | `decided` | Disconnecting a waiting Unix or HTTP client MUST NOT cancel durable queued requests or release committed leases; CLI interruption MUST emit `client_interrupted` (exit `130`). |
 | `HL-NET-005` | `decided` | Both Unix socket frames and HTTP JSON bodies MUST enforce valid UTF-8, `<= 65,536` bytes, unique JSON object keys, strict integer fields, and zero unknown fields. |
 | `HL-CORE-001` | `decided` | New DBs MUST bootstrap atomically via `.leases.sqlite.init-<32hex>` at schema v4 (`PRAGMA user_version=4`, `settings.schema_version=4`); canonical v1/v2/v3 DBs MUST migrate transactionally; v5+ or corrupt DBs MUST fail closed. |
@@ -64,11 +64,11 @@ Implementations MUST fail closed on any rule tagged `[open]`.
 | `HL-HOOK-003` | `decided` | Eviction deliveries MUST execute asynchronously post-commit with bounded worker concurrency (`8`), per-attempt timeout (default `5s`), and bounded retries (`2` attempts on HTTP 5xx/connect error) without delaying reclamation. |
 | `HL-HOOK-004` | `decided` | Webhook targets MUST be `http://` or `https://` (`<= 512` bytes, no control chars) with optional HMAC-SHA256 signature; session-host IDs MUST match `^[a-z0-9][a-z0-9._-]{0,63}$`; callbacks MUST reference server-registered `--callback name=/abs/path` entries only (zero shell). |
 | `HL-HOOK-005` | `decided` | `eviction.list` MUST return durable delivery rows with sanitized fixed `last_error_code` values (`http_status`, `connect_failed`, `timeout`, `exec_failed`, `unconfigured`) and zero secrets or raw HTTP bodies. |
-| `HL-HOOK-006` | `decided` | `Server.Close` MUST cancel and join all in-flight eviction dispatch goroutines cleanly with zero leaks under `-race`. |
-| `HL-COMPAT-001` | `decided` | CLI/server environment lookup MUST honor precedence `HALIGWARD_LEASE_*` > `ARCHON_LEASE_*` > `SWARMA_LEASE_*`. |
-| `HL-COMPAT-002` | `decided` | Default state directory resolution (from effective UID account home, never `$HOME`) MUST prefer `~/.haligward-lease`, reusing existing `~/.archon-lease` then `~/.swarma-lease` if absent. |
-| `HL-COMPAT-003` | `decided` | Webhook deliveries MUST emit `X-Haligward-Lease-Event` / `X-Haligward-Lease-Signature` and dual-emit identical legacy migration headers `X-Archon-Lease-Event` / `X-Archon-Lease-Signature`. |
-| `HL-COMPAT-004` | `decided` | Default session-host CLI lookup MUST resolve `haligward-sanctuary` before legacy `archon-sanctuary`; `cmd/archon-lease` and `cmd/swarma-lease` entry points MUST invoke the identical CLI. |
+| `HL-HOOK-006` | `decided` | `Server::close` MUST cancel and join all in-flight eviction dispatch tasks cleanly with zero leaked tasks or dangling blocking permits. |
+| `HL-COMPAT-001` | `decided` | CLI/server environment lookup MUST honor precedence `CURATOR_LEASE_*` > `HALIGWARD_LEASE_*` > `ARCHON_LEASE_*` > `SWARMA_LEASE_*`. |
+| `HL-COMPAT-002` | `decided` | Default state directory resolution (from effective UID account home, never `$HOME`) MUST prefer `~/.curator/lease`, reusing existing `~/.haligward-lease`, then `~/.archon-lease`, then `~/.swarma-lease` if absent. |
+| `HL-COMPAT-003` | `decided` | Webhook deliveries MUST emit `X-Curator-Lease-Event` / `X-Curator-Lease-Signature` and dual-emit identical legacy migration headers `X-Haligward-Lease-*` and `X-Archon-Lease-*`. |
+| `HL-COMPAT-004` | `decided` | Default session-host CLI lookup MUST resolve explicit `--sanctuary-bin` > `curator-host` > `curator-sanctuary` > `haligward-sanctuary` > `archon-sanctuary`; Rust compatibility entry points `crates/curator-lease-cli/src/bin/{haligward-lease,archon-lease,swarma-lease}.rs` MUST invoke the identical CLI. |
 
 ## 3. State Machine, Verdict Semantics & Data Model
 
@@ -98,7 +98,7 @@ Implementations MUST fail closed on any rule tagged `[open]`.
 | `lease` | `released` / `expired` / `evicted` | `(none)` | Yes | `ended_at`, `ended_resource_state`, `ended_fencing_token` ALL NOT NULL and immutable |
 
 ### 3.3 Eviction Delivery State Machine (`eviction_deliveries.status`)
-- `pending` (inserted in the lease-ending transaction with `attempts = 0`, `last_error_code = NULL`) -> `delivered` (HTTP 2xx, `SessionNotifier` nil error, or exit 0 callback) OR `failed` (with sanitized `last_error_code` in `{http_status, connect_failed, timeout, exec_failed, unconfigured}` and `attempts` in `{1, 2}`).
+- `pending` (inserted in the lease-ending transaction with `attempts = 0`, `last_error_code = NULL`) -> `delivered` (HTTP 2xx, `SanctuaryNotifier::notify` returning `Ok(())`, or bounded shell-free command exit 0) OR `failed` (with sanitized `last_error_code` in `{http_status, connect_failed, timeout, exec_failed, unconfigured}` and `attempts` in `{1, 2}`).
 
 ### 3.4 Scheduling, Priority, Policy & Monotonic Verdict Semantics
 1. **Clock Sampling**: Every state-changing `BEGIN IMMEDIATE` transaction samples `CLOCK_REALTIME` (for UTC display/audit `YYYY-MM-DDTHH:MM:SS.NNNNNNNNNZ`), continuous OS monotonic time (signed int64 nanoseconds), and current OS `boot_session_id` (36-char lowercase hyphenated UUID). Failure rolls back and returns `clock_unavailable`.
@@ -171,8 +171,8 @@ SQLite MUST run with `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=FULL`, `PRAG
 
 ### 4.4 Eviction Notice Payload & Hook Delivery Contract
 - **JSON Payload**: `{"event":"lease.expired|lease.evicted","trigger":"expiry|eviction","lease_id":"...","request_id":"...","tag":"...","resource_id":"...","holder_id":"...|null","fencing_token":N,"evicted_by":"...(omit on expiry)","ended_at":"...","ended_resource_state":"..."}`.
-- **Webhook**: `HTTP POST`, `Content-Type: application/json`, `X-Haligward-Lease-Event` (and compat `X-Archon-Lease-Event`), optional HMAC-SHA256 hex `sha256=<hex>` in `X-Haligward-Lease-Signature` (and compat `X-Archon-Lease-Signature`). Retries once (max 2 attempts) on 5xx or non-timeout connect error; reads at most 4096 bytes of response body and discards.
-- **Session-Host (`sanctuary_holder`, `sanctuary_supervisor`)**: Calls injected `SessionNotifier.Notify` or runs resolved binary directly (`exec.CommandContext`, zero shell) with `enqueue --execution <target> --id <lease_id>-<channel> --ref <lease_id> --prompt <payload>`.
+- **Webhook**: `HTTP POST`, `Content-Type: application/json`, `X-Curator-Lease-Event` (and compat `X-Haligward-Lease-Event`, `X-Archon-Lease-Event`), optional HMAC-SHA256 hex `sha256=<hex>` in `X-Curator-Lease-Signature` (and compat `X-Haligward-Lease-Signature`, `X-Archon-Lease-Signature`). Retries once (max 2 attempts) on 5xx or non-timeout connect error; reads at most 4096 bytes of response body and discards.
+- **Session-Host (`sanctuary_holder`, `sanctuary_supervisor`)**: Calls injected `SanctuaryNotifier::notify` or runs the resolved binary directly (`tokio::process::Command`, bounded timeout, zero shell) with `enqueue --execution <target> --id <lease_id>-<channel> --ref <lease_id> --prompt <payload>`.
 - **Callback (`callback`)**: Looks up registered `--callback name=/abs/path/bin` and invokes `argv[0] argv[1:]` directly (zero shell) with `<payload>` on `stdin`.
 
 ### 4.5 Deterministic Refusal Codes, HTTP Status, CLI Exit & Precedence
@@ -199,16 +199,16 @@ SQLite MUST run with `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=FULL`, `PRAG
 - **Core `lease.acquire` Policy Order (Identical Across Transports, Proven in `FSPEC-001`)**: `duration_exceeds_max` > `wait_exceeds_max` > `unknown_tag` > `adapter_required` > `pool_disabled` > `GrantNow` | `no_wait_busy` | `queue_sequence_exhausted` | `Enqueue`.
 
 ### 4.6 Legacy Migration Compatibility Aliases (`HL-COMPAT-001..004`)
-- **Env Precedence**: `HALIGWARD_LEASE_URL` > `ARCHON_LEASE_URL` > `SWARMA_LEASE_URL`; `HALIGWARD_LEASE_TOKEN` > `ARCHON_LEASE_TOKEN` > `SWARMA_LEASE_TOKEN`; `HALIGWARD_LEASE_BOOTSTRAP_ADMIN` > `ARCHON_LEASE_BOOTSTRAP_ADMIN` > `SWARMA_LEASE_BOOTSTRAP_ADMIN`.
-- **State Directory**: `~/.haligward-lease` > existing `~/.archon-lease` > existing `~/.swarma-lease` (account home resolved from OS passwd entry for effective UID, never `$HOME`).
-- **Dual Webhook Headers**: Primary `X-Haligward-Lease-Event` & `X-Haligward-Lease-Signature`, duplicated in legacy `X-Archon-Lease-Event` & `X-Archon-Lease-Signature`.
-- **CLI & Session-Host Fallbacks**: Entry points `cmd/haligward-lease`, `cmd/archon-lease`, `cmd/swarma-lease`; default session-host binary resolution `haligward-sanctuary` before `archon-sanctuary`.
+- **Env Precedence**: `CURATOR_LEASE_*` > `HALIGWARD_LEASE_*` > `ARCHON_LEASE_*` > `SWARMA_LEASE_*` (covering `URL`, `TOKEN`, `STATE_DIR`, `SESSION_FILE`, `BOOTSTRAP_ADMIN`, `SEALLINK_BIN`, and SSO server vars).
+- **State Directory**: `~/.curator/lease` > existing `~/.haligward-lease` > existing `~/.archon-lease` > existing `~/.swarma-lease` (account home resolved from OS passwd entry for effective UID, never `$HOME`).
+- **Dual Webhook Headers**: Primary `X-Curator-Lease-Event` & `X-Curator-Lease-Signature`, duplicated in legacy `X-Haligward-Lease-*` and `X-Archon-Lease-*`.
+- **CLI & Session-Host Fallbacks**: Rust entry points `crates/curator-lease-cli/src/bin/{curator-lease,haligward-lease,archon-lease,swarma-lease}.rs`; default session-host binary resolution explicit `--sanctuary-bin` > `curator-host` > `curator-sanctuary` > `haligward-sanctuary` > `archon-sanctuary`.
 
 ## 5. Honest Threat Model & Security Invariants
 
 - **Local Unix Socket Trust Boundary**: One non-root OS user owns the service, DB, lock, and socket (`0700` dir, `0600` files, verified peer UID). Without `--rbac-enforce` and without `auth_token`, all processes running as that same OS UID share owner authority; per-agent isolation requires `--rbac-enforce` or HTTP transport with verified credentials (`SPEC-002`/`SPEC-003`).
 - **Filesystem & Symlink Hardening**: Every path component from `/` to the state directory and custom socket parent is checked via `lstat` with zero symlink traversal, zero automatic `chmod`, and atomic DB bootstrap.
-- **Zero Command/Shell Injection**: Webhooks validate scheme/host/control chars; session-host and callback invocations pass explicit argv vectors via `exec.CommandContext` with zero shell interpretation; callbacks must be pre-registered by the server administrator with absolute paths.
+- **Zero Command/Shell Injection**: Webhooks validate scheme/host/control chars; session-host and callback invocations pass explicit argv vectors directly (`tokio::process::Command`, bounded timeout) with zero shell interpretation; callbacks must be pre-registered by the server administrator with absolute paths.
 - **Privacy & Non-Reflection**: Service logs emit only `{timestamp, level, event|code}`. Error responses never interpolate raw JSON, invalid inputs, tokens, secrets, paths, `boot_session_id`, or monotonic clock counters.
 - **Fail-Closed Containment**: `command`-mode pools stay closed (`adapter_required`) until an independently reviewed process containment proof is accepted.
 
@@ -216,6 +216,6 @@ SQLite MUST run with `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=FULL`, `PRAG
 
 | Gate | Artifact / Tool | Verification Command | Required Verdict |
 | --- | --- | --- | --- |
-| Conformance Vector Suite | `CONF-001` (`C1-01..C1-08`) | `CGO_ENABLED=1 go test -race -count=1 ./...` via `TOOL-001` | 100% PASS, 0 data races, 0 goroutine leaks |
-| Static & Format Checks | `TOOL-001` | `test -z "$(gofmt -l cmd internal)" && go vet ./...` | EXIT `0` |
+| Conformance Vector Suite | `CONF-001` (`C1-01..C1-08`) | `rust-test --project . --remote <build-host> --rev <oid> --worker-sha256 <sha256> test` via `TOOL-002` | 100% PASS, 0 leaked tasks/permits |
+| Static, Lint & Format Checks | `TOOL-002` | `cargo fmt --all -- --check` + `rust-test ... lint security prop miri` | EXIT `0` |
 | Epistemic Graph Integrity | Board Validation | `axiloom validate --strict` | `0 error(s), 0 warning(s)` |

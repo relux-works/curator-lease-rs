@@ -1725,6 +1725,7 @@ async fn session_cookies_origin_and_sso_body_caps() -> TestResult {
         .await?;
     assert_eq!(verify.status(), StatusCode::OK);
     let cookie = verify.headers()["set-cookie"].to_str()?.to_owned();
+    assert!(cookie.starts_with("haligward_lease_session="));
     assert!(cookie.contains("HttpOnly"));
     assert!(cookie.contains("SameSite=Strict"));
     let cookie = cookie

@@ -1,15 +1,9 @@
 .temp/
 .task-board/
 .DS_Store
-.codex/*
-!.codex/skills/
-.codex/skills/*
-!.codex/skills/swarma-lease
+.codex/
 .agents/
-.claude/*
-!.claude/skills/
-.claude/skills/*
-!.claude/skills/swarma-lease
+.claude/
 .local/
 .axiloom.json
 target/

@@ -6,7 +6,7 @@ The local service uses a permission-checked Unix socket. An optional HTTP/JSON l
 
 ## Verified Rust + Lean 4 Architecture & Workspace
 
-Curator Lease maintains a **verified Rust Edition 2024 + Lean 4** workspace alongside the legacy Go oracle implementation (preserving 100% wire, CLI, SQLite v4 schema, and backwards-compatibility parity):
+Curator Lease is a **verified Rust Edition 2024 + Lean 4** workspace preserving full wire, CLI, SQLite v4 schema, and backwards-compatibility guarantees (see `.spec/specs/ADR-001.md` for the retirement of the historical Go implementation):
 
 - **`crates/curator-lease-core`** (`#![no_std]`, `#![forbid(unsafe_code)]`, zero external dependencies): Pure resource FSM, fencing monotonicity/saturation, pool policy bounds, lease renewal/cancel/release/evict transitions, and scoped 3-role RBAC evaluator.
 - **`lean/CuratorLeaseCore/`**: Extracted via `Charon` -> `Aeneas` into Lean 4 (`0 sorry`, standard axioms `{propext, Classical.choice, Quot.sound}` only via `CheckAxioms.lean`), verifying all 38 gated safety theorems.
@@ -14,27 +14,24 @@ Curator Lease maintains a **verified Rust Edition 2024 + Lean 4** workspace alon
 - **`crates/curator-lease-authstub`**: Opt-in local compact JWS signer/verifier (`EdDSA` with cofactorless `verify_strict`, `HS256` with constant-time equality, strict `0600` key custody).
 - **`crates/curator-lease-server`**: Panic-free `#![forbid(unsafe_code)]` SQLite v4 store, boot-epoch recovery, priority/FIFO scheduler, eviction dispatcher, Unix socket + Axum 0.8 HTTP/TLS 1.3 transport, and SealLink SSO/RBAC runtime.
 - **`crates/curator-lease-cli`**: Thin binaries (`curator-lease`, plus compatibility shims `haligward-lease`, `archon-lease`, `swarma-lease`) preserving full flag, exit-code, env-precedence, and LaunchAgent parity.
-- **`crates/curator-lease-conformance`**: Executable `CONF-001..004` conformance suite plus Rust-vs-Go wire and bidirectional SQLite v4 oracle interop tests.
+- **`crates/curator-lease-conformance`**: Executable `CONF-001..004` conformance suite covering HTTP-vs-Unix parity, frozen canonical SQLite v1/v2/v3->v4 migration and restart interop, compatibility binaries, and daemon process privacy.
 
 ## Build, verify, and run
 
-Install `rust-test` 0.2.3 on the controller and at `~/.local/bin/rust-test` on the SSH build host. Replace `build-host` with the SSH destination. The Rust and Lean verification targets require `REMOTE` and give each run 600 seconds by default. Strict proof-tree verification also requires access to the Axiloom project on the controller through machine-local `.axiloom.json`.
+Install `rust-test` 0.2.4 on the controller and at `~/.local/bin/rust-test` on the SSH build host. Replace `<build-host>` with the SSH destination. The Rust and Lean verification targets require `REMOTE` and give each run 600 seconds by default. Strict proof-tree verification also requires access to the Axiloom project on the controller through machine-local `.axiloom.json`.
 
 ```sh
 # Strict Lean 4 proof tree, extraction, and shell-seam checks
-make proof-tree REMOTE=build-host
+make proof-tree REMOTE=<build-host>
 
-# Clippy, workspace tests (including CONF-001..004 and the Go oracle), and dependency checks
-make lint test security REMOTE=build-host
+# Clippy, workspace tests (including CONF-001..004), and dependency checks
+make lint test security REMOTE=<build-host>
 
-# Go vet and race tests on the machine running make
-make go-test
-
-# Build Go packages and Rust release binaries locally
+# Build Rust release binaries
 make build
 ```
 
-`make verify-proof-tree` aliases `make proof-tree`, and `make conformance` runs the same suite as `make test`. `make vet REMOTE=build-host` combines offloaded Rust lint with local `go vet`. The `proof`, `prop`, and `miri` targets also run on the build host.
+`make verify-proof-tree` aliases `make proof-tree`, `make vet` aliases `make lint`, and `make conformance` runs the same suite as `make test`. The `proof`, `prop`, and `miri` targets also run on the build host.
 
 For an identical controller and worker binary, Make derives the expected worker SHA-256 from the binary selected by `RUST_TEST` (default `rust-test`). To select a worker for a different platform, pass `WORKER_MANIFEST` with the path to the release's platform manifest. You can also pass an independently verified `WORKER_SHA` when `WORKER_MANIFEST` is unset. Set `REV` to a full commit OID to verify committed inputs.
 
@@ -44,25 +41,16 @@ Commit the verification inputs first. Generate the attestation for that exact co
 
 ```sh
 verified_rev=$(git rev-parse HEAD)
-make proof-attest REMOTE=build-host REV="$verified_rev"
+make proof-attest REMOTE=<build-host> REV="$verified_rev"
 git add lean/proof-attestation.json
-git commit -m "Record schema v3 proof attestation"
-make proof-compare REMOTE=build-host REV="$verified_rev"
-```
-
-The legacy Go toolchain commands remain supported for dual-implementation oracle testing (Go 1.25.5+ with CGO SQLite):
-
-```sh
-gofmt -w cmd internal
-go vet ./...
-CGO_ENABLED=1 go test -race -count=1 ./...
-go build -o .temp/bin/curator-lease ./cmd/curator-lease
+git commit -S -m "Record schema v3 proof attestation"
+make proof-compare REMOTE=<build-host> REV="$verified_rev"
 ```
 
 Start the local Unix-socket service:
 
 ```sh
-.temp/bin/curator-lease serve
+target/release/curator-lease serve
 ```
 
 The service prefers `~/.curator/lease/`. If it does not exist, it reuses `~/.haligward-lease/` when present, then `~/.archon-lease/`, then `~/.swarma-lease/`, and otherwise selects `~/.curator/lease/`. The account home is resolved from the system account record. The socket is `service.sock` inside the selected state directory.
@@ -72,30 +60,30 @@ The service prefers `~/.curator/lease/`. If it does not exist, it reuses `~/.hal
 Run `curator-lease --help` or `curator-lease --version` for self-describing usage and version output. Management commands print one JSON response to stdout. Use `--json` on commands that take flags (`pool list` and `resource list` render human tables by default and canonical JSON with `--json`).
 
 ```sh
-.temp/bin/curator-lease resource add --tag qa.pool --id qa-01 --mode manual --requester-id example-caller --json
-.temp/bin/curator-lease pool list
-.temp/bin/curator-lease resource list --tag qa.pool
-.temp/bin/curator-lease lease request --tag qa.pool --duration 20m --no-wait --requester-id example-caller --json
-.temp/bin/curator-lease lease request --tag qa.pool --duration 20m --wait --wait-timeout 4h --requester-id example-caller --json
-.temp/bin/curator-lease lease renew --id <lease-id> --duration 10m --requester-id example-caller --json
-.temp/bin/curator-lease lease evict --id <lease-id> --requester-id administrator --reason preemption --json
-.temp/bin/curator-lease pool configure --tag qa.pool --requester-id administrator --max-lease 30m --max-total-lease 2h --max-wait 4h --priority 1 --max-active 2 --json
-.temp/bin/curator-lease eviction list --limit 20 --json
-.temp/bin/curator-lease queue status --tag qa.pool --json
-.temp/bin/curator-lease service status --json
-.temp/bin/curator-lease history --limit 20 --json
+target/release/curator-lease resource add --tag qa.pool --id qa-01 --mode manual --requester-id example-caller --json
+target/release/curator-lease pool list
+target/release/curator-lease resource list --tag qa.pool
+target/release/curator-lease lease request --tag qa.pool --duration 20m --no-wait --requester-id example-caller --json
+target/release/curator-lease lease request --tag qa.pool --duration 20m --wait --wait-timeout 4h --requester-id example-caller --json
+target/release/curator-lease lease renew --id <lease-id> --duration 10m --requester-id example-caller --json
+target/release/curator-lease lease evict --id <lease-id> --requester-id administrator --reason preemption --json
+target/release/curator-lease pool configure --tag qa.pool --requester-id administrator --max-lease 30m --max-total-lease 2h --max-wait 4h --priority 1 --max-active 2 --json
+target/release/curator-lease eviction list --limit 20 --json
+target/release/curator-lease queue status --tag qa.pool --json
+target/release/curator-lease service status --json
+target/release/curator-lease history --limit 20 --json
 ```
 
 Use `--url https://lease.example:8443` and optional `--token <token>` to select HTTP transport. Environment defaults use `CURATOR_LEASE_URL` and `CURATOR_LEASE_TOKEN`, falling back in order to `HALIGWARD_LEASE_*`, `ARCHON_LEASE_*`, and `SWARMA_LEASE_*`. Explicit `--url` and `--token` flags take precedence. `lease request` accepts `--notify-webhook`, `--notify-sanctuary-holder`, `--notify-sanctuary-supervisor`, and `--notify-callback` to configure active-lease notifications.
 
 `serve` accepts `--listen`, `--state-dir`, `--socket`, `--tls-cert`, `--tls-key`, `--tls-client-ca`, `--webhook-secret-file`, `--sanctuary-bin`, repeatable `--callback name=/absolute/path`, `--auth-provider seallink|dual|stub`, `--seallink-service-id`, `--seallink-registry`, `--seallink-network`, `--seallink-genesis`, repeatable `--seallink-bootstrap-superadmin`, `--seallink-state-file`, `--superadmin-ttl` (default `20m`), `--session-ttl` (default `8h`), plus opt-in stub flags `--hmac-secret-file`, repeatable `--ed25519-pub [kid=]/path/pub.pem`, repeatable `--issuer`, `--rbac-enforce`, and repeatable `--bootstrap-admin <subject>` (environment precedence: `CURATOR_LEASE_BOOTSTRAP_ADMIN`, then `HALIGWARD_LEASE_BOOTSTRAP_ADMIN`, then `ARCHON_LEASE_BOOTSTRAP_ADMIN`, then `SWARMA_LEASE_BOOTSTRAP_ADMIN`). With no flags, it remains a local Unix-socket service.
 
-## SealLink SSO & RBAC (`seallink-sso` + `pkg/rbacadmin`)
+## SealLink SSO & RBAC (`seallink-sdk`)
 
-Curator Lease integrates first-class SealLink SSO (`github.com/relux-works/seallink-sso/pkg/seallinksso`) and canonical RBAC/SSO administration (`github.com/relux-works/seallink-sso/pkg/rbacadmin`). The temporary local JWS stub (`internal/authstub`) remains opt-in (`--auth-provider stub` or `dual`) for tests and backwards compatibility.
+Curator Lease integrates first-class SealLink SSO and canonical RBAC/SSO administration (`crates/curator-lease-server/src/seallink_adapter.rs` via `seallink-sdk`). The local JWS stub (`crates/curator-lease-authstub`) remains opt-in (`--auth-provider stub` or `dual`) for tests and backwards compatibility.
 
 - **Public Discovery & Auth Endpoints:** `GET /healthz` (reports non-secret `auth.provider`, `seallink_enabled`, `service_id`), `GET /v1/auth/methods`, `POST /auth/challenge`, `POST /auth/verify` (enforcing `20m` break-glass `superadmin` TTL vs `8h` daily TTL), `GET /auth/me`, `POST /auth/logout`, `DELETE /v1/auth/session`, and `POST /auth/invites/redeem`.
-- **Admin SSO & Role Endpoints (`pkg/rbacadmin`):** `GET /v1/sso/status`, `GET /v1/sso/identities`, `GET /v1/sso/guests`, `POST /v1/sso/approve` (supports direct pre-approval by SealLink `--name id/...` via the registry resolver before first login), `POST /v1/sso/revoke`, `GET|POST /v1/sso/invites`, `POST /v1/sso/invites/revoke`, and `GET|POST|DELETE /v1/roles` (`SUPERADMIN_REQUIRED` enforced for break-glass ops and `PRIVILEGE_ESCALATION_DENIED` for privilege widening).
+- **Admin SSO & Role Endpoints:** `GET /v1/sso/status`, `GET /v1/sso/identities`, `GET /v1/sso/guests`, `POST /v1/sso/approve` (supports direct pre-approval by SealLink `--name id/...` via the registry resolver before first login), `POST /v1/sso/revoke`, `GET|POST /v1/sso/invites`, `POST /v1/sso/invites/revoke`, and `GET|POST|DELETE /v1/roles` (`SUPERADMIN_REQUIRED` enforced for break-glass ops and `PRIVILEGE_ESCALATION_DENIED` for privilege widening).
 - **Role Mapping:** `superadmin` (break-glass root, `20m` TTL) and `admin` (daily operator, `8h` TTL) receive global lease/pool/resource admin authority; `user` is default-deny and authorized by explicit scoped grants (`*`, `tag:<tag>`, `prefix:<prefix>`); `guest` and disabled accounts are strictly fail-closed (`403 forbidden`).
 
 ```sh
@@ -110,7 +98,7 @@ curator-lease auth logout
 
 ### Opt-In Local JWS Stub (`--auth-provider stub|dual`)
 
-For isolated tests or deployments without SealLink SSO, HTTP endpoints can authenticate signed compact JWS tokens (`typ: "lease-auth-stub+jwt"`, `EdDSA`/`HS256`, default issuer `curator-lease-auth-stub`; default verifier allowlist accepts both `curator-lease-auth-stub` and legacy `haligward-lease-auth-stub` unless `--issuer` is explicitly configured) behind `authstub.IdentityVerifier`. Unix sockets preserve local same-UID compatibility by default and enforce identity tokens when `--rbac-enforce` is passed or when `auth_token` is supplied.
+For isolated tests or deployments without SealLink SSO, HTTP endpoints can authenticate signed compact JWS tokens (`typ: "lease-auth-stub+jwt"`, `EdDSA`/`HS256`, default issuer `curator-lease-auth-stub`; default verifier allowlist accepts both `curator-lease-auth-stub` and legacy `haligward-lease-auth-stub` unless `--issuer` is explicitly configured) behind `curator_lease_authstub::IdentityVerifier`. Unix sockets preserve local same-UID compatibility by default and enforce identity tokens when `--rbac-enforce` is passed or when `auth_token` is supplied.
 
 Three pool RBAC roles are enforced globally (`*`) or per resource scope (`tag:<tag>`, `prefix:<prefix>`, or `role:<profile>`):
 
@@ -130,7 +118,7 @@ curator-lease rbac list --url https://lease.example:8443 --token "$ADMIN_TOKEN" 
 For example, enable HTTPS with mutual TLS, Ed25519 identity verification, bootstrap admin, and a callback allowlist:
 
 ```sh
-.temp/bin/curator-lease serve \
+target/release/curator-lease serve \
   --listen 127.0.0.1:8443 \
   --tls-cert /etc/curator-lease/server.crt \
   --tls-key /etc/curator-lease/server.key \
@@ -145,9 +133,7 @@ For example, enable HTTPS with mutual TLS, Ed25519 identity verification, bootst
 
 `GET /healthz` returns service health. `POST /v1/rpc` accepts the same version 1 JSON request envelope as the Unix socket. The REST routes include `/v1/status`, `/v1/queues`, `/v1/audit`, `/v1/evictions`, `/v1/leases/acquire`, lease renew/release/evict/status, request wait/cancel/status, resource add/enable/disable/recover, and pool policy configuration. Queued HTTP requests wait for a terminal result; disconnecting the client leaves the durable queued request intact.
 
-Webhook notices are JSON POSTs signed with HMAC-SHA256 when a webhook secret file is configured. The service sends `X-Curator-Lease-Event` and `X-Curator-Lease-Signature` and duplicates those values in `X-Haligward-Lease-*` and `X-Archon-Lease-*` during migration. Sanctuary notifications use `curator-sanctuary` when available, falling back to `haligward-sanctuary` and `archon-sanctuary`, and run without a shell. Callback commands are selected only from the server's absolute-path allowlist.
-
-The temporary local JWS identity stub in `internal/authstub` uses `typ: "lease-auth-stub+jwt"` and defaults to issuer `curator-lease-auth-stub`. It sits behind `authstub.IdentityVerifier` for future `seallink-sso` integration. Explicit `--issuer` values allow custom identity providers. The service enforces the `admin`, `consumer`, and `watcher` RBAC roles.
+Webhook notices are JSON POSTs signed with HMAC-SHA256 when a webhook secret file is configured. The service sends `X-Curator-Lease-Event` and `X-Curator-Lease-Signature` and duplicates those values in `X-Haligward-Lease-*` and `X-Archon-Lease-*` during migration. Sanctuary notifications resolve explicit `--sanctuary-bin` first, then `curator-host`, then `curator-sanctuary`, `haligward-sanctuary`, and `archon-sanctuary`, and run without a shell. Callback commands are selected only from the server's absolute-path allowlist.
 
 ## macOS LaunchAgent
 
@@ -169,14 +155,13 @@ The legacy `curator-lease launch-agent` plist renderer remains available for man
 
 | Tool or entry point | Use | Exact commands / entry point | Output |
 | --- | --- | --- | --- |
-| `rust-test` 0.2.3 (`make`) | Verify Lean 4 proofs, lint, test, conformance, and dependency policy | `make proof-tree lint test security REMOTE=build-host` | Proof, Clippy, workspace test, and dependency check results. |
-| Go and Rust build toolchains (`make`) | Build release binaries | `make build` | Rust binaries under `target/release/{curator-lease,haligward-lease,archon-lease,swarma-lease}`. |
-| Go toolchain and CGO SQLite library | Format, vet, test, and build | `gofmt -w cmd internal`; `go vet ./...`; `CGO_ENABLED=1 go test -race -count=1 ./...`; `go build -o .temp/bin/curator-lease ./cmd/curator-lease` | Diagnostics go to the terminal; the binary is `.temp/bin/curator-lease`; scratch artifacts belong in ignored `.temp/`. |
-| Curator Lease CLI | Run the service and manage resources, leases, policies, queues, and delivery records | `.temp/bin/curator-lease serve`; command examples above | JSON responses go to stdout; service logs go to stderr; persistent state is in the selected state directory. |
+| `rust-test` 0.2.4 (`make`) | Verify Lean 4 proofs, lint, test, conformance, and dependency policy | `make proof-tree lint test security REMOTE=<build-host>` | Proof, Clippy, workspace test, and dependency check results. |
+| Rust build toolchain (`make`) | Format and build release binaries | `make fmt`; `make build` | Rust binaries under `target/release/{curator-lease,haligward-lease,archon-lease,swarma-lease}`. |
+| Curator Lease CLI | Run the service and manage resources, leases, policies, queues, and delivery records | `target/release/curator-lease serve`; command examples above | JSON responses go to stdout; service logs go to stderr; persistent state is in the selected state directory. |
 | HTTP/JSON API | Use the service from another machine or application | Configure with `serve --listen`; call `/healthz`, `/v1/rpc`, or the REST routes above | JSON responses are returned over HTTP; TLS keys and webhook secrets are read from configured files. |
 | SQLite | Persist lease state, pool policies, hooks, delivery attempts, RBAC grant records, and audit history | Managed by the service; database path is `<state-dir>/leases.sqlite` | SQLite database and its lock/socket files stay in the state directory. |
-| macOS `install`, `plutil`, and `launchctl` | Install, validate, and manage the per-user LaunchAgent | Commands in the LaunchAgent section | Binary under Application Support; plist under `~/Library/LaunchAgents/`; `plutil` reports plist validity. |
-| GitHub Actions | Check pushes and pull requests | `.github/workflows/ci.yml` | Hosted formatting, vet, and race-test results stay in the workflow run. |
+| macOS `service install` / `plutil` / `launchctl` | Install, validate, and manage the per-user LaunchAgent | Commands in the LaunchAgent section | Standalone binary at `~/.local/bin/curator-lease` (or legacy `launch-agent` under Application Support); plist under `~/Library/LaunchAgents/`. |
+| GitHub Actions | Hosted zero-network formatting and static hygiene checks | `.github/workflows/ci.yml` | Pinned-toolchain `rustfmt --edition 2024 --check` and static hygiene results across Linux and macOS; full Rust+Lean verification runs on leased `<build-host>` via `rust-test`. |
 
 ## State and durability
 

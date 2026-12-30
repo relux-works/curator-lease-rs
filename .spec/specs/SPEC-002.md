@@ -1,19 +1,19 @@
 # SPEC-002: Pluggable Identity Verifier Contract, Opt-In Local JWS Auth Stub & Scoped Pool RBAC (admin, consumer, watcher)
 
-<!-- axiloom-spec-sync: key=SPEC-002 type=spec state=accepted rev_no=9 rev_id=rev_6jynwalngmoqa3jcqegx5z6ikq -->
+<!-- axiloom-spec-sync: key=SPEC-002 type=spec state=accepted rev_no=11 rev_id=rev_6cjdsk33zbcvckndkvlpjzn2fy -->
 
-> **Key:** `SPEC-002` · **Type:** `spec` · **State:** `accepted` · **Support:** `supported` · **Revision:** `r9` (`rev_6jynwalngmoqa3jcqegx5z6ikq`)
+> **Key:** `SPEC-002` · **Type:** `spec` · **State:** `accepted` · **Support:** `supported` · **Revision:** `r11` (`rev_6cjdsk33zbcvckndkvlpjzn2fy`)
 > **Grounded On:** [AXIOM-001](./AXIOM-001.md), [FSPEC-001](./FSPEC-001.md)
 > **Supports:** [CONF-002](./CONF-002.md), [SPEC-003](./SPEC-003.md), [SPEC-004](./SPEC-004.md)
 
 ## 1. Abstract, Scope & Non-Goals
 
-This specification normatively defines the **pluggable caller identity verifier abstraction** (`IdentityVerifier`), the **opt-in local compact JWS identity stub** (`internal/authstub`, `typ: "lease-auth-stub+jwt"`), and the **three-role scoped pool RBAC policy engine** (`admin`, `consumer`, `watcher`) enforced by Haligward Lease across HTTP/JSON and Unix-domain socket transports.
+This specification normatively defines the **pluggable caller identity verifier abstraction** (`IdentityVerifier`), the **opt-in local compact JWS identity stub** (`crates/curator-lease-authstub`, `typ: "lease-auth-stub+jwt"`), and the **three-role scoped pool RBAC policy engine** (`admin`, `consumer`, `watcher`) enforced by Curator Lease (formerly Haligward Lease) across HTTP/JSON and Unix-domain socket transports.
 
 The key words `MUST`, `MUST NOT`, `REQUIRED`, `SHALL`, `SHALL NOT`, `SHOULD`, `SHOULD NOT`, `RECOMMENDED`, `NOT RECOMMENDED`, `MAY`, and `OPTIONAL` in this document are to be interpreted as described in BCP 14 [RFC 2119] [RFC 8174] when, and only when, they appear in all capitals, as shown here.
 
 ### 1.1 In Scope
-- The abstract `IdentityVerifier` boundary (`Verify(ctx, rawToken) (Identity, error)`) and normalized `Identity` claim schema.
+- The abstract `IdentityVerifier` boundary (`verify(raw_token) -> Result<VerifiedIdentity, CoreError>`) and normalized `Identity` claim schema.
 - The opt-in local JWS stub (`EdDSA` Ed25519 with `kid` key rotation and `HS256` HMAC-SHA256) used in `--auth-provider stub` and `--auth-provider dual` modes and isolated unit/conformance tests.
 - The SQLite `rbac_grants` store, global (`*`) and pool-scoped (`tag:<tag>`, `prefix:<prefix>`) authorization evaluator, `role:<profile>` subject matching, consumer ownership isolation, anti-enumeration on unknown targets, self-lockout protection, and `token` / `rbac` CLI + HTTP surfaces.
 
@@ -35,14 +35,14 @@ The key words `MUST`, `MUST NOT`, `REQUIRED`, `SHALL`, `SHALL NOT`, `SHOULD`, `S
 | Rule ID | Status | Normative Summary |
 | --- | --- | --- |
 | `HL-ID-001` | `decided` | Verified `Identity` claims MUST validate strict ASCII/length grammars (`sub` 1..128 bytes matching `^[a-z0-9][a-z0-9._:/-]{0,127}$` with zero `..` path segments; `kind` in `{agent, human, service}`; optional short IDs `<= 64` bytes; `iat > 0`, `exp > iat`, `±30s` clock skew). |
-| `HL-ID-002` | `decided` | Opt-in local stub tokens MUST use RFC 7515/7519 compact JWS with mandatory header `typ="lease-auth-stub+jwt"`, default issuer `haligward-lease-auth-stub`, supporting ONLY `EdDSA` (Ed25519 + optional `kid`) and `HS256` (constant-time `hmac.Equal`); `alg="none"`, unknown algs, wrong `typ`, non-canonical base64url, unknown `kid`, or unallowlisted `iss` MUST fail closed as `unauthenticated`. |
-| `HL-ID-003` | `decided` | Server authentication MUST depend strictly on the abstract `IdentityVerifier` interface; `MultiKeyJWSVerifier` MUST defensively copy key maps/secrets at construction and reject empty/invalid verifier configurations (`invalid_key`). |
+| `HL-ID-002` | `decided` | Opt-in local stub tokens MUST use RFC 7515/7519 compact JWS with mandatory header `typ="lease-auth-stub+jwt"`, default issuer `curator-lease-auth-stub` (with default verifier compatibility for legacy `haligward-lease-auth-stub` when `--issuer` is unset), supporting ONLY `EdDSA` (cofactorless Ed25519 `verify_strict` + optional `kid`) and `HS256` (constant-time MAC comparison); `alg="none"`, unknown algs, wrong `typ`, non-canonical base64url, unknown `kid`, or unallowlisted `iss` MUST fail closed as `unauthenticated`. |
+| `HL-ID-003` | `decided` | Server authentication MUST depend strictly on the abstract `IdentityVerifier` interface; `MultiKeyJwsVerifier` MUST defensively copy key maps/secrets at construction and reject empty/invalid verifier configurations (`invalid_key`). |
 | `HL-ID-004` | `decided` | CLI MUST expose `token keygen`, `token issue`, and `token verify` operating strictly out-of-band without persisting keys or tokens in SQLite, audit logs, or error output. |
 | `HL-ID-005` | `decided` | HTTP requests (except public discovery/auth routes) MUST require `Authorization: Bearer <token>` (`401 unauthenticated` on failure). Unix socket MUST preserve local same-UID compat when `--rbac-enforce` is false and `auth_token` is omitted, MUST enforce when `--rbac-enforce` is true OR whenever `auth_token` is supplied, and MUST bind `requester_id` to verified `sub` (refusing mismatched caller-supplied `requester_id` as `403 forbidden`). |
 | `HL-RBAC-001` | `decided` | Policy engine MUST enforce exactly three ordered roles (`admin > consumer > watcher`) over all 19 lease/resource/pool/rbac operations. |
 | `HL-RBAC-002` | `decided` | Grants MUST match exact `sub` or `role:<role_profile>` across global `*`, exact `tag:<tag>`, and separator-bounded `prefix:<prefix>`; effective role is the highest matching grant rank. |
 | `HL-RBAC-003` | `decided` | `consumer` callers MUST only `lease.renew`, `lease.cancel`, or `lease.release` objects whose persisted `requester_id`/`holder_id` equals verified `sub`; cross-holder mutations MUST fail closed with `forbidden` unless the caller holds `admin` for the target tag. |
-| `HL-RBAC-004` | `decided` | `--bootstrap-admin` (and `HALIGWARD_LEASE_BOOTSTRAP_ADMIN` with compat fallbacks) MUST idempotently seed global `admin` grants; `rbac.grant`/`rbac.revoke`/`rbac.list` MUST require global `admin` (`*`); revoking the final global `admin` grant MUST fail closed with `invalid_transition` (self-lockout guard). |
+| `HL-RBAC-004` | `decided` | `--bootstrap-admin` (and `CURATOR_LEASE_BOOTSTRAP_ADMIN` with legacy `HALIGWARD_LEASE_*`/`ARCHON_LEASE_*`/`SWARMA_LEASE_*` fallbacks) MUST idempotently seed global `admin` grants; `rbac.grant`/`rbac.revoke`/`rbac.list` MUST require global `admin` (`*`); revoking the final global `admin` grant MUST fail closed with `invalid_transition` (self-lockout guard). |
 | `HL-RBAC-005` | `decided` | Auth errors MUST return `unauthenticated` (HTTP `401`, CLI exit `6`) and `forbidden` (HTTP `403`, CLI exit `6`) with empty `data: {}`, zero application-state mutations, and zero token/secret reflection. |
 | `HL-RBAC-006` | `decided` | Evaluation MUST be strictly default-deny; malformed grants are ignored; operations targeting non-existent objects MUST NOT leak object existence to callers lacking authority for the action's role tier. |
 
@@ -50,14 +50,14 @@ The key words `MUST`, `MUST NOT`, `REQUIRED`, `SHALL`, `SHALL NOT`, `SHOULD`, `S
 
 ### 3.1 `Identity` & `Grant` Data Model
 
-```go
-type IdentityVerifier interface {
-    Verify(ctx context.Context, rawToken string) (Identity, error)
+```rust
+pub trait IdentityVerifier: Send + Sync {
+    fn verify(&self, raw_token: &str) -> Result<VerifiedIdentity, CoreError>;
 }
 ```
 
 - **Claim Grammars**:
-  - `iss`: 1..128 bytes printable ASCII without whitespace (`0x21..0x7e`); default allowlist `["haligward-lease-auth-stub"]` unless `--issuer` is explicitly configured.
+  - `iss`: 1..128 bytes printable ASCII without whitespace (`0x21..0x7e`); default allowlist `["curator-lease-auth-stub", "haligward-lease-auth-stub"]` unless `--issuer` is explicitly configured.
   - `sub`: 1..128 bytes matching `^[a-z0-9][a-z0-9._:/-]{0,127}$` AND no `/`-delimited segment equal to `..`.
   - `kind`: `"agent" | "human" | "service"`.
   - `role_profile`, `execution`, `host`: optional, `<= 64` bytes matching `^[a-z0-9][a-z0-9._-]{0,63}$`.
@@ -87,7 +87,7 @@ type IdentityVerifier interface {
 | `service.status`, `audit.list` | Global (`*`) | `watcher` | Any valid global role (`watcher`, `consumer`, `admin`) allowed. |
 | `queue.status`, `lease.status`, `eviction.list` | Target `tag` (if tag-scoped) or Global (`*`) | `watcher` | Class/unfiltered queries require global role; found tag/lease/request lookups allow global OR tag-scoped role; missing `lease.status`/`eviction.list` target requires any non-`none` `global_role` (`admin`/`consumer`/`watcher`), else `403 forbidden`. |
 
-Pure scope/subject matching (`HL-RBAC-002`: `scope_matches_bytes`, `subject_matches_bytes`, `effective_role_step`) and role-tier missing-target authorization (`evaluate_rbac`) are implemented in `crates/haligward-lease-core` and formally proven in `FSPEC-001` / `PROOF-001`.
+Pure scope/subject matching (`HL-RBAC-002`: `scope_matches_bytes`, `subject_matches_bytes`, `effective_role_step`) and role-tier missing-target authorization (`evaluate_rbac`) are implemented in `crates/curator-lease-core` and formally proven in `FSPEC-001` / `PROOF-001`.
 
 ## 4. Closed Wire, CLI & Config Contract and Deterministic Refusal Codes
 
@@ -95,21 +95,21 @@ Pure scope/subject matching (`HL-RBAC-002`: `scope_matches_bytes`, `subject_matc
 - `--auth-provider stub|dual|seallink`: `stub` is selected automatically when `--seallink-service-id` is unset; `dual` combines external SSO (`SPEC-003`) with `authstub` fallback for non-`slsso_` tokens.
 - `--hmac-secret-file <path>`: loads shared secret bytes for `HS256` verification.
 - `--ed25519-pub [kid=]/path/pub.pem` (repeatable): registers Ed25519 verification keys (`kid`-addressed or default kidless key).
-- `--issuer <iss>` (repeatable): overrides default issuer allowlist (`["haligward-lease-auth-stub"]`).
+- `--issuer <iss>` (repeatable): overrides default issuer allowlist (`["curator-lease-auth-stub", "haligward-lease-auth-stub"]`).
 - `--rbac-enforce`: requires valid authentication token on Unix-socket frames in addition to HTTP routes.
-- `--bootstrap-admin <subject>` (repeatable/comma-separated; env precedence `HALIGWARD_LEASE_BOOTSTRAP_ADMIN` > `ARCHON_LEASE_BOOTSTRAP_ADMIN` > `SWARMA_LEASE_BOOTSTRAP_ADMIN`): idempotently seeds `(subject, "admin", "*")` in `rbac_grants` during startup.
+- `--bootstrap-admin <subject>` (repeatable/comma-separated; env precedence `CURATOR_LEASE_BOOTSTRAP_ADMIN` > `HALIGWARD_LEASE_BOOTSTRAP_ADMIN` > `ARCHON_LEASE_BOOTSTRAP_ADMIN` > `SWARMA_LEASE_BOOTSTRAP_ADMIN`): idempotently seeds `(subject, "admin", "*")` in `rbac_grants` during startup.
 
 ### 4.2 Wire, HTTP REST & CLI Surfaces
 - **HTTP Transport**: `Authorization: Bearer <token>` (case-insensitive `Bearer` scheme, non-empty token with zero whitespace/CR/LF). Missing or invalid token returns HTTP `401`, `{"version":1,"type":"response","op":"protocol","state":"error","data":{},"code":"unauthenticated"}`.
 - **Unix Socket Transport**: Optional top-level `auth_token` string in `WireRequest`. If present and empty/invalid, fails closed with `unauthenticated`. If absent and `--rbac-enforce` is true, fails closed with `unauthenticated`.
 - **RBAC Management Operations**:
-  - `rbac.grant` (`POST /v1/rbac/grants`, CLI `haligward-lease rbac grant --subject S --role admin|consumer|watcher --scope SCOPE [--requester-id CALLER] --json`): idempotently inserts grant; writes caller audit row (`operation="rbac.grant"`, `to_state=role`) on new insert; returns `state: "granted"`, `data: {"grant": ...}`.
-  - `rbac.revoke` (`DELETE /v1/rbac/grants`, CLI `haligward-lease rbac revoke --subject S --role R --scope SCOPE [--requester-id CALLER] --json`): deletes grant; refuses deleting the last global `admin` grant with `invalid_transition` (HTTP `409`, CLI exit `5`); writes caller audit row (`operation="rbac.revoke"`, `from_state=role`) when a row was deleted; returns `state: "revoked"`, `data: {"subject", "role", "scope", "revoked": bool}`.
-  - `rbac.list` (`GET /v1/rbac/grants[?subject=...&scope=...]`, CLI `haligward-lease rbac list [--subject S] [--scope SCOPE] --json`): returns `state: "ok"`, `data: {"grants": [...]}` sorted by `(subject, scope, role)` `COLLATE BINARY`.
+  - `rbac.grant` (`POST /v1/rbac/grants`, CLI `curator-lease rbac grant --subject S --role admin|consumer|watcher --scope SCOPE [--requester-id CALLER] --json`): idempotently inserts grant; writes caller audit row (`operation="rbac.grant"`, `to_state=role`) on new insert; returns `state: "granted"`, `data: {"grant": ...}`.
+  - `rbac.revoke` (`DELETE /v1/rbac/grants`, CLI `curator-lease rbac revoke --subject S --role R --scope SCOPE [--requester-id CALLER] --json`): deletes grant; refuses deleting the last global `admin` grant with `invalid_transition` (HTTP `409`, CLI exit `5`); writes caller audit row (`operation="rbac.revoke"`, `from_state=role`) when a row was deleted; returns `state: "revoked"`, `data: {"subject", "role", "scope", "revoked": bool}`.
+  - `rbac.list` (`GET /v1/rbac/grants[?subject=...&scope=...]`, CLI `curator-lease rbac list [--subject S] [--scope SCOPE] --json`): returns `state: "ok"`, `data: {"grants": [...]}` sorted by `(subject, scope, role)` `COLLATE BINARY`.
 - **Out-of-Band Local Stub Token CLI**:
-  - `haligward-lease token keygen --priv-out <path> --pub-out <path> --json`: generates Ed25519 PEM keypair (`0600` private key, `0644` public key).
-  - `haligward-lease token issue --sub S [--kind agent|human|service] [--role-profile P] [--execution E] [--supervisor S] [--host H] [--iss I] [--jti ID] [--ttl D] (--hmac-secret-file F | --ed25519-key F [--kid K]) --json`: mints compact JWS with `typ: "lease-auth-stub+jwt"`.
-  - `haligward-lease token verify --token T [--hmac-secret-file F] [--ed25519-pub [kid=]F] [--issuer I] --json`: verifies compact JWS and prints normalized `Identity` JSON without writing state.
+  - `curator-lease token keygen --priv-out <path> --pub-out <path> --json`: generates Ed25519 PEM keypair (`0600` private key, `0644` public key).
+  - `curator-lease token issue --sub S --kind agent|human|service [--role-profile P] [--execution E] [--supervisor S] [--host H] [--issuer I] [--jti ID] [--ttl D] (--hmac-secret-file F | --ed25519-key F [--kid K]) --json`: mints compact JWS with `typ: "lease-auth-stub+jwt"`.
+  - `curator-lease token verify --token T [--hmac-secret-file F] [--ed25519-pub [kid=]F] [--issuer I] --json`: verifies compact JWS and prints normalized `Identity` JSON without writing state.
 
 ### 4.3 Deterministic Refusal Codes
 
@@ -122,17 +122,17 @@ Pure scope/subject matching (`HL-RBAC-002`: `scope_matches_bytes`, `subject_matc
 
 ## 5. Honest Threat Model & Security Invariants
 
-- **Signature & Algorithm Confusion Defense**: `alg="none"`, unexpected `typ`, non-canonical base64url padding, extra JWS segments, and algorithms lacking a configured key fail closed before claim evaluation. `HS256` uses constant-time `hmac.Equal`.
+- **Signature & Algorithm Confusion Defense**: `alg="none"`, unexpected `typ`, non-canonical base64url padding, extra JWS segments, and algorithms lacking a configured key fail closed before claim evaluation. `HS256` uses constant-time `subtle` MAC equality and `EdDSA` enforces cofactorless `verify_strict`.
 - **Clock Skew & Integer Overflow Defense**: `exp` and `iat` checks use subtraction against `nowUnix` (`exp < now - 30`, `iat > now + 30`) so attacker-supplied extreme `int64` values cannot overflow.
 - **Anti-Spoofing & Anti-Enumeration**: Verified `identity.sub` is authoritative for `requester_id`/`holder_id` attribution; callers cannot forge another principal's `requester_id`. Unauthorized callers targeting unknown lease/resource IDs receive `403 forbidden` rather than `404 unknown_*`, preventing object-ID enumeration.
 - **Prefix Boundary Safety**: `prefix:foo` matches only `foo` or `foo[._-]*`, preventing `prefix:team` from matching `team2.pool`.
 - **Zero Secret Leakage**: Raw bearer tokens, HMAC secrets, and private keys are never logged, stored in SQLite, written to audit rows, or reflected in error messages.
-- **Opt-In Stub Scope**: `internal/authstub` is intentionally a lightweight local/test verifier without interactive login, revocation lists, or hardware key custody; multi-operator deployments SHOULD use an external SSO provider (`SPEC-003`).
+- **Opt-In Stub Scope**: `crates/curator-lease-authstub` is intentionally a lightweight local/test verifier without interactive login, revocation lists, or hardware key custody; multi-operator deployments SHOULD use an external SSO provider (`SPEC-003`).
 
 ## 6. Conformance Matrix & Verification Gates
 
 | Gate | Artifact / Tool | Verification Command | Required Verdict |
 | --- | --- | --- | --- |
-| Conformance Vector Suite | `CONF-002` (`C2-01..C2-07`) | `CGO_ENABLED=1 go test -race -count=1 ./internal/authstub ./internal/lease ./internal/cli` via `TOOL-001` | 100% PASS, 0 data races |
-| Static & Format Checks | `TOOL-001` | `test -z "$(gofmt -l cmd internal)" && go vet ./...` | EXIT `0` |
+| Conformance Vector Suite | `CONF-002` (`C2-01..C2-07`) | `rust-test --project . --remote <build-host> --rev <oid> --worker-sha256 <sha256> test` via `TOOL-002` | 100% PASS |
+| Static, Lint & Format Checks | `TOOL-002` | `cargo fmt --all -- --check` + `rust-test ... lint security prop miri` | EXIT `0` |
 | Epistemic Graph Integrity | Board Validation | `axiloom validate --strict` | `0 error(s), 0 warning(s)` |

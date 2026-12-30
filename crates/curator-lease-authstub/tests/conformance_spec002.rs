@@ -1,4 +1,4 @@
-//! SPEC-002 / CONF-002 vectors ported from internal/authstub/conformance_spec002_test.go.
+//! SPEC-002 / CONF-002 conformance vectors for curator-lease-authstub.
 //! Rust's enums make malformed roles/kinds/actions unrepresentable; those wire
 //! refusals are tested through serde instead. Cancellation uses an AtomicBool
 //! adapter because the shared Rust IdentityVerifier has no context parameter.
@@ -500,7 +500,7 @@ fn c2_default_and_explicit_issuer_allowlists() -> TestResult {
 fn c2_01_field_validators() -> TestResult {
     for s in [
         "sysadmin-lead",
-        "haligward-lease-lead",
+        "curator-lease-lead",
         "agent:build-runner-agent",
         "human:alice",
         "a",
@@ -1192,7 +1192,7 @@ fn matrix_grants() -> Vec<Grant> {
         grant("alice", Consumer, "prefix:build-host"),
         grant("hardware-lead", Consumer, "tag:lab-host.usb-reader-a"),
         grant("hardware-lead", Watcher, "*"),
-        grant("haligward-pulse", Watcher, "*"),
+        grant("curator-pulse", Watcher, "*"),
         grant("hardware-admin", Admin, "tag:lab-host.usb-reader-a"),
         grant("stranger", Admin, "everything"),
         grant("Stranger", Admin, "*"),
@@ -1325,7 +1325,7 @@ fn c2_05_authorize_matrix() -> TestResult {
     let developer = principal("build-runner-agent", "development_go_developer");
     let alice = principal("alice", "");
     let hardware = principal("hardware-lead", "");
-    let pulse = principal("haligward-pulse", "");
+    let pulse = principal("curator-pulse", "");
     let tag_admin = principal("hardware-admin", "");
     let stranger = principal("stranger", "");
     let impostor = principal("role:ap-role-sysadmin", "");
@@ -1834,7 +1834,7 @@ fn c2_05_authorize_matrix() -> TestResult {
 #[test]
 fn c2_05_watcher_denied_all_mutations() -> TestResult {
     let grants = matrix_grants();
-    let watcher = principal("haligward-pulse", "");
+    let watcher = principal("curator-pulse", "");
     let reads = [
         Action::ServiceStatus,
         Action::AuditList,
@@ -1882,7 +1882,7 @@ fn c2_06_zero_grant_default_deny() -> TestResult {
             principal("sysadmin-lead", ""),
             principal("agent:ops-bot", "ap-role-sysadmin"),
             principal("build-runner-agent", ""),
-            principal("haligward-pulse", ""),
+            principal("curator-pulse", ""),
         ] {
             for action in ALL_ACTIONS {
                 for tag in ["", "build-host.go-test"] {
@@ -1964,141 +1964,54 @@ fn verifier_is_concurrent_and_honors_shared_authorization_guards() -> TestResult
 
 #[cfg(not(miri))]
 #[test]
-fn c2_07_go_rust_bidirectional_interop() -> TestResult {
-    let manifest_dir =
-        std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into());
-    let repo_root = std::path::Path::new(&manifest_dir)
-        .parent()
-        .and_then(|p| p.parent())
-        .ok_or("missing repo root")?;
-    let go_bin = [
-        "go",
-        "/opt/homebrew/bin/go",
-        "/usr/local/go/bin/go",
-        "/usr/local/bin/go",
-    ]
-    .into_iter()
-    .find(|path| {
-        std::process::Command::new(path)
-            .arg("version")
-            .output()
-            .is_ok_and(|out| out.status.success())
-    })
-    .ok_or("go toolchain unavailable for bidirectional interop test")?;
+fn c2_07_pem_and_multikey_kid_matrix() -> TestResult {
     let dir = tempfile::tempdir()?;
-    let go_cli = dir.path().join("curator-lease-go");
-    let build = std::process::Command::new(go_bin)
-        .current_dir(repo_root)
-        .args(["build", "-o"])
-        .arg(&go_cli)
-        .arg("./cmd/curator-lease")
-        .output()?;
-    assert!(
-        build.status.success(),
-        "go build failed: {}",
-        String::from_utf8_lossy(&build.stderr)
+
+    // 1. Ed25519 PKCS#8 + SPKI PEM write/reload roundtrip across 3 distinct keys
+    //    (kidless fallback, lowercase `k1`, uppercase `K1`) enforces case-sensitive kid lookup.
+    let (k_none, pub_none) = generate_ed25519_keypair()?;
+    let (k_lower, pub_lower) = generate_ed25519_keypair()?;
+    let (k_upper, pub_upper) = generate_ed25519_keypair()?;
+    let none_priv = dir.path().join("none-priv.pem");
+    let none_pub = dir.path().join("none-pub.pem");
+    write_ed25519_keypair_pem(&none_priv, &none_pub, &k_none)?;
+    assert_eq!(
+        load_ed25519_private_key_pem(&none_priv)?.verifying_key(),
+        load_ed25519_public_key_pem(&none_pub)?
     );
 
-    // 1. Go keygen -> Rust loads PEMs cleanly.
-    let go_priv = dir.path().join("go-priv.pem");
-    let go_pub = dir.path().join("go-pub.pem");
-    let kg = std::process::Command::new(&go_cli)
-        .args(["token", "keygen", "--json", "--priv-out"])
-        .arg(&go_priv)
-        .arg("--pub-out")
-        .arg(&go_pub)
-        .output()?;
-    assert!(kg.status.success(), "go keygen failed");
-    let rust_loaded_priv = load_ed25519_private_key_pem(&go_priv)?;
-    let rust_loaded_pub = load_ed25519_public_key_pem(&go_pub)?;
-    assert_eq!(rust_loaded_priv.verifying_key(), rust_loaded_pub);
+    let lower_priv = dir.path().join("k1-lower-priv.pem");
+    let lower_pub = dir.path().join("k1-lower-pub.pem");
+    write_ed25519_keypair_pem(&lower_priv, &lower_pub, &k_lower)?;
+    let loaded_lower_priv = load_ed25519_private_key_pem(&lower_priv)?;
+    let loaded_lower_pub = load_ed25519_public_key_pem(&lower_pub)?;
+    assert_eq!(loaded_lower_priv.verifying_key(), pub_lower);
+    assert_eq!(loaded_lower_pub, pub_lower);
 
-    // 2. Rust keygen -> Go issues tokens (kidless, lowercase k1, uppercase K1) -> Rust verifies.
-    let rust_priv_path = dir.path().join("rust-priv.pem");
-    let rust_pub_path = dir.path().join("rust-pub.pem");
-    let (rust_priv, rust_pub) = generate_ed25519_keypair()?;
-    write_ed25519_keypair_pem(&rust_priv_path, &rust_pub_path, &rust_priv)?;
+    let upper_priv = dir.path().join("k1-upper-priv.pem");
+    let upper_pub = dir.path().join("k1-upper-pub.pem");
+    write_ed25519_keypair_pem(&upper_priv, &upper_pub, &k_upper)?;
+    let loaded_upper_priv = load_ed25519_private_key_pem(&upper_priv)?;
+    let loaded_upper_pub = load_ed25519_public_key_pem(&upper_pub)?;
+    assert_eq!(loaded_upper_priv.verifying_key(), pub_upper);
+    assert_eq!(loaded_upper_pub, pub_upper);
 
     let hmac_path = dir.path().join("hmac.secret");
     fs::write(&hmac_path, SECRET)?;
     fs::set_permissions(&hmac_path, fs::Permissions::from_mode(0o600))?;
+    let loaded_secret = load_hmac_secret_file(&hmac_path)?;
 
     let mut ed_map = BTreeMap::new();
-    ed_map.insert("k1".to_owned(), rust_pub);
-    ed_map.insert("K1".to_owned(), rust_pub);
-    let rust_v = MultiKeyJwsVerifier::new(Some(SECRET), &ed_map, Some(&rust_pub), &[], None)?;
+    ed_map.insert("k1".to_owned(), loaded_lower_pub);
+    ed_map.insert("K1".to_owned(), loaded_upper_pub);
+    let v = MultiKeyJwsVerifier::new(Some(&loaded_secret), &ed_map, Some(&pub_none), &[], None)?;
 
-    for kid in [None, Some("k1"), Some("K1")] {
-        let mut cmd = std::process::Command::new(&go_cli);
-        cmd.args([
-            "token",
-            "issue",
-            "--json",
-            "--sub",
-            "agent:interop-go",
-            "--kind",
-            "agent",
-            "--role-profile",
-            "ap-role-tech-lead",
-            "--execution",
-            "exec-interop",
-            "--supervisor",
-            "sysadmin-lead",
-            "--ttl",
-            "10m",
-            "--ed25519-key",
-        ])
-        .arg(&rust_priv_path);
-        if let Some(k) = kid {
-            cmd.args(["--kid", k]);
-        }
-        let out = cmd.output()?;
-        assert!(
-            out.status.success(),
-            "go token issue failed for kid={kid:?}"
-        );
-        let resp: Value = serde_json::from_slice(&out.stdout)?;
-        let tok = resp["data"]["token"]
-            .as_str()
-            .ok_or("missing token in go issue output")?;
-        let verified = rust_v.verify_token(tok)?;
-        assert_eq!(verified.sub, "agent:interop-go");
-        assert_eq!(verified.kind, PrincipalKind::Agent);
-        assert_eq!(verified.role_profile, "ap-role-tech-lead");
-        assert_eq!(verified.execution, "exec-interop");
-        assert_eq!(verified.supervisor, "sysadmin-lead");
-    }
-
-    // Go HS256 issue -> Rust verifies.
-    let go_hs = std::process::Command::new(&go_cli)
-        .args([
-            "token",
-            "issue",
-            "--json",
-            "--sub",
-            "alice",
-            "--kind",
-            "human",
-            "--ttl",
-            "10m",
-            "--hmac-secret-file",
-        ])
-        .arg(&hmac_path)
-        .output()?;
-    assert!(go_hs.status.success(), "go hs256 issue failed");
-    let go_hs_resp: Value = serde_json::from_slice(&go_hs.stdout)?;
-    let go_hs_tok = go_hs_resp["data"]["token"]
-        .as_str()
-        .ok_or("missing hs token")?;
-    assert_eq!(rust_v.verify_token(go_hs_tok)?.sub, "alice");
-
-    // 3. Rust signs Ed25519 (kidless, k1, K1) + HS256 -> Go verifies with exact Identity parity.
     let now_secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs() as i64;
-    let rust_id = Identity {
+    let id = Identity {
         iss: DEFAULT_STUB_ISSUER.to_owned(),
-        sub: "agent:interop-rust".to_owned(),
+        sub: "agent:pem-matrix".to_owned(),
         kind: PrincipalKind::Agent,
         role_profile: "ap-role-sysadmin".to_owned(),
         execution: "rust-exec".to_owned(),
@@ -2106,51 +2019,33 @@ fn c2_07_go_rust_bidirectional_interop() -> TestResult {
         host: "build-host".to_owned(),
         iat: now_secs - 5,
         exp: now_secs + 600,
-        jti: "jti-interop-1".to_owned(),
+        jti: "jti-pem-matrix-1".to_owned(),
     };
-    for (kid, pub_arg) in [
-        (None, rust_pub_path.display().to_string()),
-        (Some("k1"), format!("k1={}", rust_pub_path.display())),
-        (Some("K1"), format!("K1={}", rust_pub_path.display())),
-    ] {
-        let tok = sign_ed25519(&rust_id, &rust_priv, SignOptions { kid })?;
-        let out = std::process::Command::new(&go_cli)
-            .args([
-                "token",
-                "verify",
-                "--json",
-                "--token",
-                &tok,
-                "--ed25519-pub",
-                &pub_arg,
-            ])
-            .output()?;
-        assert!(
-            out.status.success(),
-            "go verify failed for rust ed25519 kid={kid:?}: {}",
-            String::from_utf8_lossy(&out.stdout)
-        );
-        let resp: Value = serde_json::from_slice(&out.stdout)?;
-        assert_eq!(resp["state"], "verified");
-        assert_eq!(resp["data"]["identity"]["sub"], "agent:interop-rust");
-        assert_eq!(resp["data"]["identity"]["role_profile"], "ap-role-sysadmin");
-    }
 
-    let rust_hs_tok = sign_hs256(&rust_id, SECRET, SignOptions::default())?;
-    let out = std::process::Command::new(&go_cli)
-        .args([
-            "token",
-            "verify",
-            "--json",
-            "--token",
-            &rust_hs_tok,
-            "--hmac-secret-file",
-        ])
-        .arg(&hmac_path)
-        .output()?;
-    assert!(out.status.success(), "go verify failed for rust hs256");
-    let resp: Value = serde_json::from_slice(&out.stdout)?;
-    assert_eq!(resp["state"], "verified");
-    assert_eq!(resp["data"]["identity"]["sub"], "agent:interop-rust");
+    // Valid tokens verify with exact Identity fidelity.
+    for (kid, signer) in [
+        (None, &k_none),
+        (Some("k1"), &loaded_lower_priv),
+        (Some("K1"), &loaded_upper_priv),
+    ] {
+        let tok = sign_ed25519(&id, signer, SignOptions { kid })?;
+        assert_eq!(v.verify_token(&tok)?.into_identity(), id);
+    }
+    let hs_tok = sign_hs256(&id, &loaded_secret, SignOptions::default())?;
+    assert_eq!(v.verify_token(&hs_tok)?.into_identity(), id);
+
+    // Cross-kid / case-mismatch signatures fail closed.
+    let bad_lower_under_upper =
+        sign_ed25519(&id, &loaded_lower_priv, SignOptions { kid: Some("K1") })?;
+    let bad_upper_under_lower =
+        sign_ed25519(&id, &loaded_upper_priv, SignOptions { kid: Some("k1") })?;
+    let bad_lower_kidless = sign_ed25519(&id, &loaded_lower_priv, SignOptions { kid: None })?;
+    for bad in [
+        bad_lower_under_upper,
+        bad_upper_under_lower,
+        bad_lower_kidless,
+    ] {
+        assert!(v.verify_token(&bad).is_err());
+    }
     Ok(())
 }

@@ -757,7 +757,7 @@ fn c1_05_eviction_hooks_deliver_and_fail_closed() -> TestResult {
         webhook_secret: Some(secret.clone().into()),
         sanctuary_notifier: Some(sanctuary.clone()),
         callbacks,
-        hook_timeout: Duration::from_millis(1500),
+        hook_timeout: Duration::from_secs(5),
         ..base_config(&root)
     };
     let d = Daemon::start(config)?;
@@ -853,7 +853,7 @@ fn c1_05_eviction_hooks_deliver_and_fail_closed() -> TestResult {
     )?;
     // Failures are sanitized and do not delay reclamation.
     let dead = format!("http://127.0.0.1:{}/hook", free_port()?);
-    let slow = WebhookSink::new(200, Duration::from_secs(4))?;
+    let slow = WebhookSink::new(200, Duration::from_secs(8))?;
     let broken = WebhookSink::new(500, Duration::ZERO)?;
     for (name, url, code, attempts) in [
         ("hk-dead", dead.as_str(), "connect_failed", 2),

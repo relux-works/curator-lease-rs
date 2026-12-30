@@ -1,21 +1,23 @@
 # CONF-003: Executable Conformance Vector Suite for SPEC-003 (External SSO Boundary, Capability Catalog, CLI Auth UX & Aqua LaunchAgent)
 
-<!-- axiloom-spec-sync: key=CONF-003 type=conformance state=accepted rev_no=6 rev_id=rev_clgwvjwsgjznmqniaonkoeh23q -->
+<!-- axiloom-spec-sync: key=CONF-003 type=conformance state=accepted rev_no=9 rev_id=rev_jotqewcmxnewhsswdqhfsm4pje -->
 
-> **Key:** `CONF-003` · **Type:** `conformance` · **State:** `accepted` · **Support:** `supported` · **Revision:** `r6` (`rev_clgwvjwsgjznmqniaonkoeh23q`)
+> **Key:** `CONF-003` · **Type:** `conformance` · **State:** `accepted` · **Support:** `supported` · **Revision:** `r9` (`rev_jotqewcmxnewhsswdqhfsm4pje`)
 > **Grounded On:** [SPEC-003](./SPEC-003.md)
 
 ## 1. Purpose & Runner Binding
 
-Executable conformance vector suite verifying every normative requirement of `SPEC-003` (`HL-SSO-001..010`) under `CGO_ENABLED=1 go test -race -count=1 ./...`.
+Executable conformance vector suite verifying every normative requirement of `SPEC-003` (`HL-SSO-001..010`) under `rust-test` (`TOOL-002`, pure Rust Edition 2024 workspace).
 
 - **Governing Specification:** `SPEC-003`
-- **Runner Tool:** `TOOL-001`
+- **Runner Tool:** `TOOL-002`
 - **Vector Paths:**
-  - `internal/lease/conformance_spec003_sso_test.go`
-  - `internal/cli/conformance_spec003_cli_test.go`
-  - `internal/cli/launch_agent_test.go`
-  - `internal/cli/launchd_darwin_test.go`
+  - `crates/curator-lease-conformance/tests/conformance_spec003.rs`
+  - `crates/curator-lease-conformance/tests/compat_and_interop.rs`
+  - `crates/curator-lease-server/tests/seallink_sdk_integration.rs`
+  - `crates/curator-lease-server/tests/transport_tests.rs`
+  - `crates/curator-lease-cli/tests/conformance_spec003.rs`
+  - `crates/curator-lease-cli/tests/launchd_darwin.rs`
 
 ## 2. Positive & Negative Conformance Vector Matrix
 
@@ -26,4 +28,4 @@ Executable conformance vector suite verifying every normative requirement of `SP
 | `C3-03` | `HL-SSO-004`, `HL-SSO-005` | Closed 11-capability catalog and 7 immutable built-in presets materialize cleanly; `superadmin` and daily `admin` manage pools/resources/leases/rbac; `user` with scoped `tag:`/`prefix:` SQLite grants or external `ProjectScope` levels (`admin->admin`, `write->consumer`, `read->watcher`) operates strictly within scope. | Unapproved `guest` fails `403 forbidden` on `/v1/status`, `/v1/rpc`, `/v1/sso/*`, and `/v1/roles` (permitted only `/auth/me`, logout, invite redeem); `disabled` record fails `403 forbidden` even with unexpired session; daily `admin` attempting custom role mutation (`POST/DELETE /v1/roles`) or revoking a `superadmin` fails `403 SUPERADMIN_REQUIRED`; privilege widening fails `403 PRIVILEGE_ESCALATION_DENIED`. |
 | `C3-04` | `HL-SSO-006`, `HL-SSO-007` | `GET /healthz` and `GET /v1/auth/methods` return non-secret discovery JSON with `Cache-Control: no-store` without auth; `POST /v1/sso/approve` pre-approves an identity by registry name before first login via `IdentityResolver`; `GET|POST /v1/sso/invites` and `/v1/sso/invites/revoke` manage invite lifecycle without server-held private keys. | Public endpoints never leak bootstrap lists, state paths, registry URLs, or secrets; pre-approving an unknown registry name returns `404`; malformed JSON or trailing tokens return `400`; replayed or revoked invite `jti` is refused. |
 | `C3-05` | `HL-SSO-008`, `HL-SSO-009` | CLI `auth login-sso` forwards `--signer`/`--signer-bin`/`--key-dir` to external SSO signer CLI, stores bearer atomically in `0600` non-symlink host-scoped cache (`sessions.json`), emits `WARNING [BREAK-GLASS SUPERADMIN]` to `stderr` for `superadmin` (silent for daily `admin`), and reuses cached bearer on `sso *` and HTTP lease commands. | Symlinked or group/world-readable (`0644`) session cache fails closed; JSON `stdout` stays uncontaminated by warning banners; missing `--name` or unreachable daemon fails cleanly without echoing tokens. |
-| `C3-06` | `HL-SSO-010` | `service install --dry-run` renders `Aqua` LaunchAgent plist (`works.relux.haligward-lease`) targeting loopback `127.0.0.1:9110` and a standalone executable binary; `service status` reports LaunchAgent + live health; `service status --json` preserves the v3/v4 RPC contract; isolated Darwin launchd crash-restart test passes. | `service install` refuses symlinked binaries, binaries inside git repos, temp-directory paths (unless `--allow-dev-path`), group/other-writable binaries, and non-loopback `--listen` addresses; non-macOS fails closed cleanly. |
+| `C3-06` | `HL-SSO-010` | `service install --dry-run` renders `Aqua` LaunchAgent plist (`works.relux.curator-lease`) targeting loopback `127.0.0.1:9110` and a standalone executable binary; `service status` reports LaunchAgent + live health; `service status --json` preserves the v3/v4 RPC contract; isolated Darwin launchd crash-restart test passes. | `service install` refuses symlinked binaries, binaries inside git repos, temp-directory paths (unless `--allow-dev-path`), group/other-writable binaries, and non-loopback `--listen` addresses; non-macOS fails closed cleanly. |

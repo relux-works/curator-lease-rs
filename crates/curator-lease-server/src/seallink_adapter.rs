@@ -37,7 +37,7 @@ fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|v| (*v).to_owned()).collect()
 }
 
-/// Exact Haligward Lease catalog, including immutable Go descriptions and level maps.
+/// Exact Curator Lease catalog, including immutable built-in descriptions and level maps.
 pub fn lease_role_catalog() -> Catalog {
     let preset = |slug: &str, scope: &str, description: &str, caps: &[&str]| RolePreset {
         slug: slug.to_owned(),

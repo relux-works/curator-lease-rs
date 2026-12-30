@@ -1,6 +1,11 @@
 {
-  "board_seq": 556,
+  "board_seq": 651,
   "edges": [
+    {
+      "kind": "supports",
+      "source": "AXIOM-001",
+      "target": "ADR-001"
+    },
     {
       "kind": "supports",
       "source": "AXIOM-001",
@@ -25,6 +30,11 @@
       "kind": "supports",
       "source": "AXIOM-001",
       "target": "SPEC-004"
+    },
+    {
+      "kind": "supports",
+      "source": "FSPEC-001",
+      "target": "ADR-001"
     },
     {
       "kind": "supports",
@@ -111,102 +121,6 @@
       "type": "axiom"
     },
     {
-      "depth": 2,
-      "entity_id": "ent_2grlbiaox4u6uhcztvt6lgpg2m",
-      "file": "specs/SPEC-001.md",
-      "key": "SPEC-001",
-      "rev_id": "rev_pfwo7wg4hopqj4xbu6aezsptrm",
-      "rev_no": 11,
-      "state": "accepted",
-      "support_state": "supported",
-      "title": "SPEC-001: Haligward Lease v4 Core Pool/Lease FSM, SQLite v4 Store, Dual HTTP/Unix Transport & Active Expiry Eviction Hooks",
-      "type": "spec"
-    },
-    {
-      "depth": 2,
-      "entity_id": "ent_lzyqexvdv3ouunwgqgsfedl3qa",
-      "file": "specs/SPEC-002.md",
-      "key": "SPEC-002",
-      "rev_id": "rev_6jynwalngmoqa3jcqegx5z6ikq",
-      "rev_no": 9,
-      "state": "accepted",
-      "support_state": "supported",
-      "title": "SPEC-002: Pluggable Identity Verifier Contract, Opt-In Local JWS Auth Stub & Scoped Pool RBAC (admin, consumer, watcher)",
-      "type": "spec"
-    },
-    {
-      "depth": 3,
-      "entity_id": "ent_gqh2b34mlkybggrxixrswsty3u",
-      "file": "specs/SPEC-003.md",
-      "key": "SPEC-003",
-      "rev_id": "rev_x4bgsynnpsxpkx4ldoh4zpolri",
-      "rev_no": 6,
-      "state": "accepted",
-      "support_state": "supported",
-      "title": "SPEC-003: External Cryptographic SSO & Canonical RBAC Administration Boundary, CLI Auth UX & macOS Aqua LaunchAgent Lifecycle",
-      "type": "spec"
-    },
-    {
-      "depth": 4,
-      "entity_id": "ent_ujssdode3ols4l73isetn4wr24",
-      "file": "specs/SPEC-004.md",
-      "key": "SPEC-004",
-      "rev_id": "rev_ggrcr3qpn6dsxnie34qxdovuoq",
-      "rev_no": 10,
-      "state": "accepted",
-      "support_state": "supported",
-      "title": "SPEC-004: Verified Rust Workspace Architecture, Thin-Shell Integration & Dual-Implementation Parity",
-      "type": "spec"
-    },
-    {
-      "depth": 3,
-      "entity_id": "ent_p4ts6w6fzdjoyaokjyvdmtuncm",
-      "file": "specs/CONF-001.md",
-      "key": "CONF-001",
-      "rev_id": "rev_evndb6ns5fwi2g5qgm73n75cm4",
-      "rev_no": 8,
-      "state": "accepted",
-      "support_state": "supported",
-      "title": "CONF-001: Executable Conformance Vector Suite for SPEC-001 (Pool/Lease FSM, Schema v4 Migration, Dual Transport & Eviction Hooks)",
-      "type": "conformance"
-    },
-    {
-      "depth": 3,
-      "entity_id": "ent_r4q7nlimjwgo2njyokjkgfdsge",
-      "file": "specs/CONF-002.md",
-      "key": "CONF-002",
-      "rev_id": "rev_2ttapoiuo7mzz6tnbdjk4k25vq",
-      "rev_no": 8,
-      "state": "accepted",
-      "support_state": "supported",
-      "title": "CONF-002: Executable Conformance Vector Suite for SPEC-002 (IdentityVerifier JWS Stub & Scoped Pool RBAC: admin, consumer, watcher)",
-      "type": "conformance"
-    },
-    {
-      "depth": 4,
-      "entity_id": "ent_idsridzszehu4qwclq3vpzuxpq",
-      "file": "specs/CONF-003.md",
-      "key": "CONF-003",
-      "rev_id": "rev_clgwvjwsgjznmqniaonkoeh23q",
-      "rev_no": 6,
-      "state": "accepted",
-      "support_state": "supported",
-      "title": "CONF-003: Executable Conformance Vector Suite for SPEC-003 (External SSO Boundary, Capability Catalog, CLI Auth UX & Aqua LaunchAgent)",
-      "type": "conformance"
-    },
-    {
-      "depth": 5,
-      "entity_id": "ent_ezikp7cb3xp3cd2bccwyy7seqy",
-      "file": "specs/CONF-004.md",
-      "key": "CONF-004",
-      "rev_id": "rev_dlrql6mtvfwwrqm7qo64murtee",
-      "rev_no": 8,
-      "state": "accepted",
-      "support_state": "supported",
-      "title": "CONF-004: Executable Conformance & Formal Proof Gate for SPEC-004 (Lean 4 Theorems, Axiom Audit & Rust-vs-Go Oracle Interop)",
-      "type": "conformance"
-    },
-    {
       "depth": 1,
       "entity_id": "ent_lnknljgru2c2bw23tcsfakk3fi",
       "file": "specs/FSPEC-001.md",
@@ -229,24 +143,133 @@
       "support_state": "supported",
       "title": "PROOF-001: Lean 4 Formal Proof Suite for FSPEC-001 (38 Gated Theorems, SpecModel+Refinement, 0 Sorry, Strict Shell Seam)",
       "type": "proof"
+    },
+    {
+      "depth": 2,
+      "entity_id": "ent_2grlbiaox4u6uhcztvt6lgpg2m",
+      "file": "specs/SPEC-001.md",
+      "key": "SPEC-001",
+      "rev_id": "rev_o3em75zl2ap2cdcwsicc7qmunq",
+      "rev_no": 14,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "SPEC-001: Curator Lease v4 Core Pool/Lease FSM, SQLite v4 Store, Dual HTTP/Unix Transport & Active Expiry Eviction Hooks",
+      "type": "spec"
+    },
+    {
+      "depth": 2,
+      "entity_id": "ent_lzyqexvdv3ouunwgqgsfedl3qa",
+      "file": "specs/SPEC-002.md",
+      "key": "SPEC-002",
+      "rev_id": "rev_6cjdsk33zbcvckndkvlpjzn2fy",
+      "rev_no": 11,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "SPEC-002: Pluggable Identity Verifier Contract, Opt-In Local JWS Auth Stub & Scoped Pool RBAC (admin, consumer, watcher)",
+      "type": "spec"
+    },
+    {
+      "depth": 3,
+      "entity_id": "ent_gqh2b34mlkybggrxixrswsty3u",
+      "file": "specs/SPEC-003.md",
+      "key": "SPEC-003",
+      "rev_id": "rev_ed46yr5ir3flysnsuhb3keudvy",
+      "rev_no": 10,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "SPEC-003: External Cryptographic SSO & Canonical RBAC Administration Boundary, CLI Auth UX & macOS Aqua LaunchAgent Lifecycle",
+      "type": "spec"
+    },
+    {
+      "depth": 4,
+      "entity_id": "ent_ujssdode3ols4l73isetn4wr24",
+      "file": "specs/SPEC-004.md",
+      "key": "SPEC-004",
+      "rev_id": "rev_yr3fxbkech3wsb5wenhzvmvy5y",
+      "rev_no": 14,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "SPEC-004: Verified Rust Workspace Architecture, Thin-Shell Integration & Conformance Gate",
+      "type": "spec"
+    },
+    {
+      "depth": 2,
+      "entity_id": "ent_7n6nvs3or7qfqar2oreerin3wi",
+      "file": "specs/ADR-001.md",
+      "key": "ADR-001",
+      "rev_id": "rev_mfkotsorhk4swm7kvkvqly5dee",
+      "rev_no": 2,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "ADR-001: Retire Legacy Go Implementation After Verified Rust + Lean 4 Parity Cutover",
+      "type": "adr"
+    },
+    {
+      "depth": 3,
+      "entity_id": "ent_p4ts6w6fzdjoyaokjyvdmtuncm",
+      "file": "specs/CONF-001.md",
+      "key": "CONF-001",
+      "rev_id": "rev_x4d4llvfzia4kgg5m26tbqc2mi",
+      "rev_no": 11,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "CONF-001: Executable Conformance Vector Suite for SPEC-001 (Pool/Lease FSM, Schema v4 Migration, Dual Transport & Eviction Hooks)",
+      "type": "conformance"
+    },
+    {
+      "depth": 3,
+      "entity_id": "ent_r4q7nlimjwgo2njyokjkgfdsge",
+      "file": "specs/CONF-002.md",
+      "key": "CONF-002",
+      "rev_id": "rev_ccswkfhirrdeaslijnzs7gydwe",
+      "rev_no": 10,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "CONF-002: Executable Conformance Vector Suite for SPEC-002 (IdentityVerifier JWS Stub & Scoped Pool RBAC: admin, consumer, watcher)",
+      "type": "conformance"
+    },
+    {
+      "depth": 4,
+      "entity_id": "ent_idsridzszehu4qwclq3vpzuxpq",
+      "file": "specs/CONF-003.md",
+      "key": "CONF-003",
+      "rev_id": "rev_jotqewcmxnewhsswdqhfsm4pje",
+      "rev_no": 9,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "CONF-003: Executable Conformance Vector Suite for SPEC-003 (External SSO Boundary, Capability Catalog, CLI Auth UX & Aqua LaunchAgent)",
+      "type": "conformance"
+    },
+    {
+      "depth": 5,
+      "entity_id": "ent_ezikp7cb3xp3cd2bccwyy7seqy",
+      "file": "specs/CONF-004.md",
+      "key": "CONF-004",
+      "rev_id": "rev_mzzx4slb3hd735exyphbflev44",
+      "rev_no": 11,
+      "state": "accepted",
+      "support_state": "supported",
+      "title": "CONF-004: Executable Conformance & Formal Proof Gate for SPEC-004 (Lean 4 Theorems, Axiom Audit & Pure-Rust Interop)",
+      "type": "conformance"
     }
   ],
   "project_id": "proj_vhn5gb3gn26pdyucfb4bwyilxm",
-  "project_name": "Haligward Lease",
-  "project_slug": "haligward-lease",
+  "project_name": "Curator Lease",
+  "project_slug": "curator-lease",
   "schema": "axiloom-spec-graph/v2",
   "stats": {
     "by_state": {
-      "accepted": 11
+      "accepted": 12
     },
     "by_type": {
+      "adr": 1,
       "axiom": 1,
       "conformance": 4,
       "fspec": 1,
       "proof": 1,
       "spec": 4
     },
-    "support_edges": 19,
-    "total_nodes": 11
+    "support_edges": 21,
+    "total_nodes": 12
   }
 }

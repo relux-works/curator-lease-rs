@@ -2,17 +2,17 @@
 
 Date: 2026-11-18
 
-## Current schema v4 contract (2026-11-30)
+## Current schema v4 contract (updated for Curator Lease Rust + Lean 4)
 
-This section supersedes older MVP exclusions and schema snapshots below. Haligward Lease uses schema version 4 and migrates canonical versions 1, 2, and 3 transactionally. The original schema v3 DDL remains the migration source. Unknown versions refuse without changing the database. The 17-field audit record JSON shape remains unchanged.
+This section supersedes older MVP exclusions and historical v3 snapshots below. Curator Lease (`curator-lease`, Rust Edition 2024 + Lean 4 workspace following Go retirement in `.spec/specs/ADR-001.md`) uses schema version 4 and migrates canonical versions 1, 2, and 3 transactionally. Frozen canonical v1, v2, and v3 DDL fixtures (`crates/curator-lease-conformance/testdata/canonical-v{1,2,3}.sql`) anchor migration verification. Unknown versions refuse without changing the database. The 17-field audit record JSON shape remains unchanged.
 
 Pool policies are optional per-tag overrides for maximum single lease, cumulative renewed lease, queue wait, scheduling priority, active lease count, and default notification targets. Without an override, global and lease-class defaults apply. Updating an invalid policy is refused atomically; increasing a policy limit runs the scheduler in the same transaction.
 
 Active leases can be renewed using monotonic hard deadlines. Each renewal is bounded by the effective single-lease and cumulative limits. Administrators can evict an active lease; the resource is reclaimed and the next waiter is promoted in the same transaction. Expiry and eviction enqueue webhook, Sanctuary, and allowlisted callback deliveries transactionally. Delivery failures are recorded asynchronously and do not delay resource reclamation. The schema includes `pool_policies`, `lease_hooks`, `eviction_deliveries`, and the SPEC-002 integration table `rbac_grants`.
 
-The local Unix socket remains available. An optional HTTP/JSON listener exposes the same dispatcher with TLS/mTLS support, `/healthz`, `/v1/rpc`, and REST routes. HTTP client disconnects do not cancel durable queued requests. The CLI supports `--url` and `--token`, `HALIGWARD_LEASE_URL` and `HALIGWARD_LEASE_TOKEN`, falling back to `ARCHON_LEASE_*` and then `SWARMA_LEASE_*`, renewal, eviction, pool configuration, and delivery listing.
+The local Unix socket remains available. An optional HTTP/JSON listener exposes the same dispatcher with TLS 1.3/mTLS support, `/healthz`, `/v1/rpc`, and REST routes. HTTP client disconnects do not cancel durable queued requests. The CLI supports `--url` and `--token`, `CURATOR_LEASE_URL` and `CURATOR_LEASE_TOKEN`, falling back in order to `HALIGWARD_LEASE_*`, `ARCHON_LEASE_*`, and `SWARMA_LEASE_*`, renewal, eviction, pool configuration, and delivery listing.
 
-New state prefers `~/.haligward-lease`; if absent, `~/.archon-lease` is reused when present, then `~/.swarma-lease`, otherwise the Haligward path is selected. The LaunchAgent label is `works.relux.haligward-lease`, with its binary under `~/Library/Application Support/haligward-lease/bin/`. Webhooks send `X-Haligward-Lease-Event` and `X-Haligward-Lease-Signature` plus identical `X-Archon-Lease-*` compatibility headers. Sanctuary eviction hooks resolve `haligward-sanctuary` first and `archon-sanctuary` second. The temporary local JWS identity stub in `internal/authstub` uses `typ: "lease-auth-stub+jwt"` and default issuer `haligward-lease-auth-stub` behind the pluggable `authstub.IdentityVerifier` interface, ready for future `seallink-sso` integration. Explicit issuer allowlists support custom providers. Authenticated mutations and lease reservations enforce the `admin`, `consumer`, and `watcher` RBAC roles.
+New state prefers `~/.curator/lease`; if absent, `~/.haligward-lease` is reused when present, then `~/.archon-lease`, then `~/.swarma-lease`, otherwise `~/.curator/lease` is selected. The LaunchAgent label is `works.relux.curator-lease`: `curator-lease service install` targets a standalone signed binary at `~/.local/bin/curator-lease` (`LimitLoadToSessionType: Aqua`), while the legacy `curator-lease launch-agent` plist renderer targets `~/Library/Application Support/curator-lease/bin/curator-lease`. Webhooks send `X-Curator-Lease-Event` and `X-Curator-Lease-Signature` plus identical `X-Haligward-Lease-*` and `X-Archon-Lease-*` compatibility headers. Sanctuary eviction hooks resolve explicit `--sanctuary-bin` first, then `curator-host`, then `curator-sanctuary`, `haligward-sanctuary`, and `archon-sanctuary`. Production authentication integrates SealLink SSO (`crates/curator-lease-server/src/seallink_adapter.rs` via `seallink-sdk`); the opt-in local JWS stub in `crates/curator-lease-authstub` uses `typ: "lease-auth-stub+jwt"` and default issuer `curator-lease-auth-stub` (with default verifier compatibility for legacy `haligward-lease-auth-stub` tokens when `--issuer` is unset) behind `IdentityVerifier`. Explicit `--issuer` allowlists support custom providers. Authenticated mutations and lease reservations enforce the `admin`, `consumer`, and `watcher` pool RBAC roles alongside SealLink `superadmin`/`admin`/`user`/`guest` roles.
 
 ## Historical v3 product rule
 
@@ -72,13 +72,13 @@ The first slice must keep this boundary aligned with every legitimate tag and ID
 
 ## Local service, identity, and durable store
 
-The service starts in the foreground with `haligward-lease serve` and listens on the local Unix socket; an HTTP listener is optional. Resolve the home directory from the system account record for the effective UID; never trust a `HOME` environment override. The legacy default state directory was `~/.swarma-lease`; current installations use `~/.haligward-lease`, falling back to `~/.archon-lease` and then `~/.swarma-lease`; the selected directory contains `leases.sqlite`, `service.lock`, and `service.sock`, plus SQLite WAL files while the database is open. SQLite is the only source of truth. Pool registration, policy configuration, resource control, leases, and audit history are SQLite transactions.
+The service starts in the foreground with `curator-lease serve` and listens on the local Unix socket; an HTTP listener is optional. Resolve the home directory from the system account record for the effective UID; never trust a `HOME` environment override. Current installations prefer `~/.curator/lease`, falling back in order to `~/.haligward-lease`, `~/.archon-lease`, and `~/.swarma-lease`; the selected directory contains `leases.sqlite`, `service.lock`, and `service.sock`, plus SQLite WAL files while the database is open. SQLite is the only source of truth. Pool registration, policy configuration, resource control, leases, and audit history are SQLite transactions.
 
-On macOS, `haligward-lease launch-agent` prints a per-user LaunchAgent plist to stdout. Its `ProgramArguments` use an absolute binary path under the effective user's `~/Library/Application Support/haligward-lease/bin/` directory and invoke `serve` without state overrides, so the agent uses the selected state directory as the foreground service. `RunAtLoad=true` starts the service when the plist is loaded; `KeepAlive=true` asks launchd to restart it when it exits. These keys follow Apple's [launchd plist reference](https://github.com/apple-oss-distributions/launchd/blob/d448a1c8f70a61202f8705f94337f686b87c30c4/man/launchd.plist.5). Only one service process can own the state directory lock. Keep an existing service and its operating instructions in place until cutover authorization is explicitly announced; stop the old process before loading this agent.
+On macOS, `curator-lease service install` installs a per-user LaunchAgent (`works.relux.curator-lease`, `LimitLoadToSessionType: Aqua`) targeting a standalone signed binary at `~/.local/bin/curator-lease`. The legacy `curator-lease launch-agent` command prints a per-user LaunchAgent plist to stdout whose `ProgramArguments` use an absolute binary path under the effective user's `~/Library/Application Support/curator-lease/bin/` directory and invoke `serve` without state overrides, so the agent uses the selected state directory as the foreground service. `RunAtLoad=true` starts the service when the plist is loaded; `KeepAlive=true` asks launchd to restart it when it exits. These keys follow Apple's [launchd plist reference](https://github.com/apple-oss-distributions/launchd/blob/d448a1c8f70a61202f8705f94337f686b87c30c4/man/launchd.plist.5). Only one service process can own the state directory lock. Keep an existing service and its operating instructions in place until cutover authorization is explicitly announced; stop the old process before loading this agent.
 
 A pre-v4 binary cannot open a v4 database. Returning to an older release requires stopping the service and restoring a complete state-directory backup compatible with that release.
 
-If the state directory does not exist, `serve` creates its final path owned by the effective UID with mode `0700`; an existing final path is checked with `lstat` and is never chmodded or replaced. The state-directory path is checked component by component from the filesystem root; any symlinked component is refused before creating state. The parent components of a configured custom socket path are checked the same way. A directory/database/socket/lock owner mismatch or stored `owner_uid` mismatch returns `unsafe_state_path`; a mode other than exactly `0700` for the directory or exactly `0600` for the database, lock, WAL/SHM files, or socket, or a connecting peer UID mismatch, returns `permissions_invalid`. The service checks the connecting peer UID as well as the filesystem boundary. Symlinks, non-regular database/lock paths, wrong-owner paths, or paths with a mode other than the required exact mode are refused without following, unlinking, or chmodding the path. The service does not run as root. All processes under the configured user share lease authority; this is not per-agent isolation.
+If the state directory does not exist, `serve` creates its final path owned by the effective UID with mode `0700`; an existing final path is checked with `lstat` and is never chmodded or replaced. The state-directory path is checked component by component from the filesystem root; any symlinked component is refused before creating state. The parent components of a configured custom socket path are checked the same way. A directory/database/socket/lock owner mismatch or stored `owner_uid` mismatch returns `unsafe_state_path`; a mode other than exactly `0700` for the directory or exactly `0600` for the database, lock, WAL/SHM files, or socket, or a connecting peer UID mismatch, returns `permissions_invalid`. The service checks the connecting peer UID as well as the filesystem boundary. Symlinks, non-regular database/lock paths, wrong-owner paths, or paths with a mode other than the required exact mode are refused without following, unlinking, or chmodding the path. The service does not run as root. By default on the local Unix socket (when `--rbac-enforce` is not set and no `auth_token` is supplied), processes running as the configured user share same-UID local compatibility; when `--rbac-enforce` is configured or an `auth_token` / HTTP bearer credential is supplied, every request is bound to its verified identity and RBAC grants.
 
 Before creating the state directory or opening the database, startup checks the resolved Unix socket path length, including the terminating NUL byte. The capacity is 104 bytes on Darwin and 108 bytes on Linux. A path that exceeds the platform capacity returns `socket_path_too_long` without creating state or a socket. The default path is derived from the effective UID's system account home; the `HOME` environment variable is not used.
 
@@ -168,23 +168,23 @@ Every request-result `data` object includes all three keys `request`, `lease`, a
 The current CLI supports these commands:
 
 ```text
-haligward-lease serve
-haligward-lease resource add --tag qa.pool --id qa-01 --mode manual --requester-id example-caller --json
-haligward-lease resource add --tag mac.jvm-build --id jvm-build-01 --mode manual --class jvm-build --requester-id example-caller --json
-haligward-lease resource disable --id qa-01 --requester-id example-caller --json
-haligward-lease resource enable --id qa-01 --requester-id example-caller --json
-haligward-lease resource recover --id qa-01 --confirm-stopped --requester-id example-caller --json
-haligward-lease lease request --tag qa.pool --duration 20m --wait --wait-timeout 4h --requester-id example-caller --json
-haligward-lease lease request --tag qa.pool --duration 20m --no-wait --requester-id example-caller --json
-haligward-lease lease wait --request-id req-01 --json
-haligward-lease lease cancel --request-id req-01 --json
-haligward-lease lease release --id 00000000000000000000000000000001 --json
-haligward-lease lease status --request-id req-01 --json
-haligward-lease lease status --id 00000000000000000000000000000001 --json
-haligward-lease service status --json
-haligward-lease queue status --tag qa.pool --json
-haligward-lease queue status --class go-test --json
-haligward-lease history --limit 50 --before-sequence 100 --json
+curator-lease serve
+curator-lease resource add --tag qa.pool --id qa-01 --mode manual --requester-id example-caller --json
+curator-lease resource add --tag mac.jvm-build --id jvm-build-01 --mode manual --class jvm-build --requester-id example-caller --json
+curator-lease resource disable --id qa-01 --requester-id example-caller --json
+curator-lease resource enable --id qa-01 --requester-id example-caller --json
+curator-lease resource recover --id qa-01 --confirm-stopped --requester-id example-caller --json
+curator-lease lease request --tag qa.pool --duration 20m --wait --wait-timeout 4h --requester-id example-caller --json
+curator-lease lease request --tag qa.pool --duration 20m --no-wait --requester-id example-caller --json
+curator-lease lease wait --request-id req-01 --json
+curator-lease lease cancel --request-id req-01 --json
+curator-lease lease release --id 00000000000000000000000000000001 --json
+curator-lease lease status --request-id req-01 --json
+curator-lease lease status --id 00000000000000000000000000000001 --json
+curator-lease service status --json
+curator-lease queue status --tag qa.pool --json
+curator-lease queue status --class go-test --json
+curator-lease history --limit 50 --before-sequence 100 --json
 ```
 
 All management commands require `--json` and write exactly one JSON object plus LF to stdout. A blocking request or wait command consumes the final terminal event and prints only its final JSON result; it does not print the intermediate queued response. `serve` is the only command without `--json`; it writes sanitized startup/shutdown/error records to stderr. Unknown flags, duplicate flags, and a missing `--json` are rejected before connecting to the service with `invalid_request`, an empty data object, and `op` set to the recognized operation (or `cli` when no operation can be resolved). No request bytes are sent. There is no `--state-dir`, network, shell, process-name, polling, or config-file override in V1.

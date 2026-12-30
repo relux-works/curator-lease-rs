@@ -11,7 +11,9 @@ use std::sync::Arc;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use curator_lease_authstub::{
-    MultiKeyJwsVerifier, SignOptions, generate_ed25519_keypair, load_hmac_secret_file, sign_ed25519,
+    DEFAULT_STUB_ISSUER, Identity, MultiKeyJwsVerifier, PrincipalKind, SignOptions,
+    generate_ed25519_keypair, load_ed25519_private_key_pem, load_ed25519_public_key_pem,
+    load_hmac_secret_file, sign_ed25519, sign_hs256, write_ed25519_keypair_pem,
 };
 use curator_lease_cli::{
     AuthstubTokenHook, Cancellation, UnavailableHooks, run_at_url, run_with_hooks,
@@ -868,4 +870,292 @@ fn c2_07_bootstrap_rbac_management_and_last_admin_guard() -> TestResult {
         "raw token in audit",
     )?;
     d.close()
+}
+
+// C2-02: Pure-Rust CLI `token keygen|issue|verify` matrix across kidless, lowercase `k1`,
+// uppercase `K1`, HS256, PEM load, and full identity claims (`sub`/`kind`/`role_profile`/
+// `execution`/`supervisor`/`host`/`jti`).
+#[test]
+fn c2_02_cli_token_keygen_issue_verify_full_matrix() -> TestResult {
+    let root = Root::new()?;
+    let token_cli = |words: Vec<String>| -> (i32, Vec<u8>, Vec<u8>) {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run_with_hooks(
+            &words,
+            &mut out,
+            &mut err,
+            "",
+            "",
+            &Cancellation::new(),
+            &UnavailableHooks,
+            &AuthstubTokenHook,
+        );
+        (code, out, err)
+    };
+
+    // 1. CLI keygen -> Rust PEM loaders agree on keypair and enforce 0600 private key.
+    let cli_priv = root.join("cli-priv.pem");
+    let cli_pub = root.join("cli-pub.pem");
+    let (code, out, _) = token_cli(args(&[
+        "token",
+        "keygen",
+        "--json",
+        "--priv-out",
+        cli_priv.to_str().ok_or("priv path")?,
+        "--pub-out",
+        cli_pub.to_str().ok_or("pub path")?,
+    ]));
+    ensure_eq(code, 0, "cli keygen exit")?;
+    ensure_eq(mode_of(&cli_priv)?, 0o600, "cli priv key mode")?;
+    let loaded_priv = load_ed25519_private_key_pem(&cli_priv)?;
+    let loaded_pub = load_ed25519_public_key_pem(&cli_pub)?;
+    ensure_eq(
+        loaded_priv.verifying_key(),
+        loaded_pub,
+        "PEM private/public match",
+    )?;
+    ensure(
+        !contains_bytes(&out, &fs::read(&cli_priv)?),
+        "keygen does not leak private key",
+    )?;
+
+    // 2. Three distinct Rust-generated Ed25519 keypairs (kidless, lowercase `k1`, uppercase `K1`)
+    //    + HMAC secret -> CLI issues tokens -> decode JWS header to assert exact `kid` selection,
+    //    verify full identity claims, and verify cross-kid mismatch rejection.
+    let none_priv_path = root.join("rust-none-priv.pem");
+    let none_pub_path = root.join("rust-none-pub.pem");
+    let (k_none, pub_none) = generate_ed25519_keypair()?;
+    write_ed25519_keypair_pem(&none_priv_path, &none_pub_path, &k_none)?;
+
+    let lower_priv_path = root.join("rust-lower-priv.pem");
+    let lower_pub_path = root.join("rust-lower-pub.pem");
+    let (k_lower, pub_lower) = generate_ed25519_keypair()?;
+    write_ed25519_keypair_pem(&lower_priv_path, &lower_pub_path, &k_lower)?;
+
+    let upper_priv_path = root.join("rust-upper-priv.pem");
+    let upper_pub_path = root.join("rust-upper-pub.pem");
+    let (k_upper, pub_upper) = generate_ed25519_keypair()?;
+    write_ed25519_keypair_pem(&upper_priv_path, &upper_pub_path, &k_upper)?;
+
+    let hmac_path = root.join("hmac.secret");
+    write_private(&hmac_path, HMAC_SECRET, 0o600)?;
+
+    let mut ed_map = BTreeMap::new();
+    ed_map.insert("k1".to_owned(), pub_lower);
+    ed_map.insert("K1".to_owned(), pub_upper);
+    let verifier =
+        MultiKeyJwsVerifier::new(Some(HMAC_SECRET), &ed_map, Some(&pub_none), &[], None)?;
+
+    let decode_jws_header = |tok: &str| -> TestResult<Value> {
+        let seg = tok.split('.').next().ok_or("missing JWS header segment")?;
+        let raw = URL_SAFE_NO_PAD.decode(seg)?;
+        Ok(serde_json::from_slice(&raw)?)
+    };
+
+    for (kid, priv_path) in [
+        (None, &none_priv_path),
+        (Some("k1"), &lower_priv_path),
+        (Some("K1"), &upper_priv_path),
+    ] {
+        let mut cmd = args(&[
+            "token",
+            "issue",
+            "--json",
+            "--sub",
+            "agent:matrix-cli",
+            "--kind",
+            "agent",
+            "--role-profile",
+            "ap-role-tech-lead",
+            "--execution",
+            "exec-matrix",
+            "--supervisor",
+            "sysadmin-lead",
+            "--host",
+            "build-host",
+            "--jti",
+            "jti-cli-matrix-1",
+            "--ttl",
+            "10m",
+            "--ed25519-key",
+            priv_path.to_str().ok_or("rust priv path")?,
+        ]);
+        if let Some(k) = kid {
+            cmd.push("--kid".to_owned());
+            cmd.push(k.to_owned());
+        }
+        let (code, out, _) = token_cli(cmd);
+        ensure_eq(code, 0, format!("cli issue kid={kid:?}"))?;
+        let resp: Value = serde_json::from_slice(&out)?;
+        let tok = text(&resp, "/data/token")?;
+        let hdr = decode_jws_header(&tok)?;
+        ensure_eq(
+            hdr.get("kid").and_then(Value::as_str),
+            kid,
+            format!("emitted JWS header kid for {kid:?}"),
+        )?;
+        let verified = verifier.verify_token(&tok)?;
+        ensure_eq(
+            &verified.sub,
+            &"agent:matrix-cli".to_owned(),
+            "verified sub",
+        )?;
+        ensure_eq(verified.kind, PrincipalKind::Agent, "verified kind")?;
+        ensure_eq(
+            &verified.role_profile,
+            &"ap-role-tech-lead".to_owned(),
+            "verified role_profile",
+        )?;
+        ensure_eq(
+            &verified.execution,
+            &"exec-matrix".to_owned(),
+            "verified execution",
+        )?;
+        ensure_eq(
+            &verified.supervisor,
+            &"sysadmin-lead".to_owned(),
+            "verified supervisor",
+        )?;
+        ensure_eq(&verified.host, &"build-host".to_owned(), "verified host")?;
+        ensure_eq(
+            &verified.jti,
+            &"jti-cli-matrix-1".to_owned(),
+            "verified jti",
+        )?;
+    }
+
+    // Cross-kid mismatch emitted via CLI fails closed under distinct keys.
+    for (wrong_kid, priv_path) in [("K1", &lower_priv_path), ("k1", &upper_priv_path)] {
+        let (code, out, _) = token_cli(args(&[
+            "token",
+            "issue",
+            "--json",
+            "--sub",
+            "agent:matrix-cli",
+            "--kind",
+            "agent",
+            "--ttl",
+            "10m",
+            "--kid",
+            wrong_kid,
+            "--ed25519-key",
+            priv_path.to_str().ok_or("priv path")?,
+        ]));
+        ensure_eq(code, 0, format!("cli issue cross-kid {wrong_kid}"))?;
+        let tok = text(&serde_json::from_slice(&out)?, "/data/token")?;
+        ensure(
+            verifier.verify_token(&tok).is_err(),
+            format!("mismatched kid {wrong_kid} must fail closed"),
+        )?;
+    }
+
+    let (code, out, _) = token_cli(args(&[
+        "token",
+        "issue",
+        "--json",
+        "--sub",
+        "alice",
+        "--kind",
+        "human",
+        "--ttl",
+        "10m",
+        "--hmac-secret-file",
+        hmac_path.to_str().ok_or("hmac path")?,
+    ]));
+    ensure_eq(code, 0, "cli hs256 issue")?;
+    let hs_tok = text(&serde_json::from_slice(&out)?, "/data/token")?;
+    ensure_eq(
+        &verifier.verify_token(&hs_tok)?.sub,
+        &"alice".to_owned(),
+        "hs256 sub",
+    )?;
+
+    // 3. Rust signs Ed25519 with distinct keys (kidless, k1, K1) + HS256 -> CLI `token verify`
+    //    returns exact Identity.
+    let now = now_unix();
+    let rust_id = Identity {
+        iss: DEFAULT_STUB_ISSUER.to_owned(),
+        sub: "agent:matrix-rust".to_owned(),
+        kind: PrincipalKind::Agent,
+        role_profile: "ap-role-sysadmin".to_owned(),
+        execution: "rust-exec".to_owned(),
+        supervisor: "cto".to_owned(),
+        host: "build-host".to_owned(),
+        iat: now - 5,
+        exp: now + 600,
+        jti: "jti-rust-matrix-1".to_owned(),
+    };
+    let none_pub_str = none_pub_path.to_str().ok_or("none pub path")?;
+    let lower_pub_str = lower_pub_path.to_str().ok_or("lower pub path")?;
+    let upper_pub_str = upper_pub_path.to_str().ok_or("upper pub path")?;
+    for (kid, signer, pub_arg) in [
+        (None, &k_none, none_pub_str.to_owned()),
+        (Some("k1"), &k_lower, format!("k1={lower_pub_str}")),
+        (Some("K1"), &k_upper, format!("K1={upper_pub_str}")),
+    ] {
+        let tok = sign_ed25519(&rust_id, signer, SignOptions { kid })?;
+        let (code, out, _) = token_cli(args(&[
+            "token",
+            "verify",
+            "--json",
+            "--token",
+            &tok,
+            "--ed25519-pub",
+            &pub_arg,
+        ]));
+        ensure_eq(code, 0, format!("cli verify ed25519 kid={kid:?}"))?;
+        let resp: Value = serde_json::from_slice(&out)?;
+        ensure_eq(&resp["state"], &json!("verified"), "verified state")?;
+        ensure_eq(
+            &resp["data"]["identity"]["sub"],
+            &json!("agent:matrix-rust"),
+            "sub",
+        )?;
+        ensure_eq(&resp["data"]["identity"]["kind"], &json!("agent"), "kind")?;
+        ensure_eq(
+            &resp["data"]["identity"]["role_profile"],
+            &json!("ap-role-sysadmin"),
+            "role_profile",
+        )?;
+        ensure_eq(
+            &resp["data"]["identity"]["execution"],
+            &json!("rust-exec"),
+            "execution",
+        )?;
+        ensure_eq(
+            &resp["data"]["identity"]["supervisor"],
+            &json!("cto"),
+            "supervisor",
+        )?;
+        ensure_eq(
+            &resp["data"]["identity"]["host"],
+            &json!("build-host"),
+            "host",
+        )?;
+        ensure_eq(
+            &resp["data"]["identity"]["jti"],
+            &json!("jti-rust-matrix-1"),
+            "jti",
+        )?;
+    }
+
+    let rust_hs = sign_hs256(&rust_id, HMAC_SECRET, SignOptions::default())?;
+    let (code, out, _) = token_cli(args(&[
+        "token",
+        "verify",
+        "--json",
+        "--token",
+        &rust_hs,
+        "--hmac-secret-file",
+        hmac_path.to_str().ok_or("hmac path")?,
+    ]));
+    ensure_eq(code, 0, "cli verify hs256")?;
+    let resp: Value = serde_json::from_slice(&out)?;
+    ensure_eq(&resp["state"], &json!("verified"), "hs verified state")?;
+    ensure_eq(
+        &resp["data"]["identity"]["sub"],
+        &json!("agent:matrix-rust"),
+        "hs verified sub",
+    )
 }
