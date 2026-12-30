@@ -1929,7 +1929,7 @@ fn exit_2_and_5_emit_dynamic_hints_and_help_recipe() -> TestResult {
         ),
         (
             &["run", "--tag", "qa.pool", "--", "true"][..],
-            "curator-lease: invalid_request: unknown command or invalid flags; run 'curator-lease --help'",
+            "curator-lease: invalid_request: unknown command or invalid flags; use canonical subcommands such as 'lease request', 'resource list', or 'lease status' (run 'curator-lease --help')",
         ),
     ] {
         let mut out = Vec::new();
@@ -1986,6 +1986,195 @@ fn exit_2_and_5_emit_dynamic_hints_and_help_recipe() -> TestResult {
         parsed["data"]["lease"]["id"],
         "000000000000000000000000000000aa"
     );
+    Ok(())
+}
+
+#[test]
+fn sharpened_cli_and_adapter_required_stderr_diagnostics() -> TestResult {
+    // 1. Unknown top-level / subcommand invocations exit 2 with canonical stdout JSON
+    //    (empty `data: {}`, zero reflection) and sharpened stderr naming canonical commands.
+    for argv in [
+        &["acquire"][..],
+        &["lease", "list", "--json"][..],
+        &["run", "--tag", "secret-pool", "--", "true"][..],
+    ] {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let exit = run_at_url(&args(argv), &mut out, &mut err, "http://127.0.0.1:1", "");
+        assert_eq!(exit, 2, "{argv:?}");
+        let out_str = String::from_utf8(out)?;
+        assert_eq!(
+            out_str,
+            "{\"version\":1,\"type\":\"response\",\"op\":\"cli\",\"state\":\"error\",\"data\":{},\"code\":\"invalid_request\"}\n",
+            "{argv:?}"
+        );
+        let err_str = String::from_utf8(err)?;
+        assert_eq!(
+            err_str,
+            "curator-lease: invalid_request: unknown command or invalid flags; use canonical subcommands such as 'lease request', 'resource list', or 'lease status' (run 'curator-lease --help')\n",
+            "{argv:?}"
+        );
+        assert!(!out_str.contains("secret-pool") && !err_str.contains("secret-pool"));
+    }
+
+    // 2. `lease release` remains `lease_id`-only: passing `--requester-id` fails exit 2
+    //    with empty JSON `data: {}`, zero input reflection, and `LEASE_RELEASE_HINT` on stderr.
+    {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let exit = run_at_url(
+            &args(&[
+                "lease",
+                "release",
+                "--id",
+                "00000000000000000000000000000000",
+                "--requester-id",
+                "secret-caller",
+                "--json",
+            ]),
+            &mut out,
+            &mut err,
+            "http://127.0.0.1:1",
+            "",
+        );
+        assert_eq!(exit, 2);
+        let out_str = String::from_utf8(out)?;
+        assert_eq!(
+            out_str,
+            "{\"version\":1,\"type\":\"response\",\"op\":\"lease.release\",\"state\":\"error\",\"data\":{},\"code\":\"invalid_request\"}\n"
+        );
+        let err_str = String::from_utf8(err)?;
+        assert_eq!(
+            err_str,
+            "curator-lease: invalid_request: usage: curator-lease lease release --id <lease-id> --json\n"
+        );
+        assert!(!out_str.contains("secret-caller") && !err_str.contains("secret-caller"));
+    }
+
+    // 3. `adapter_required` refusal exits 5, preserves canonical stdout envelope, and emits
+    //    sharpened stderr guiding operators to configured manual pools.
+    {
+        let fixture = common::HttpFixture::new(|r| {
+            let body = json!({
+                "version": 1,
+                "type": "response",
+                "op": r.body["op"],
+                "request_id": r.body["request_id"],
+                "state": "error",
+                "data": {"request": {"request_id": "req-cmd-01", "state": "refused", "outcome_code": "adapter_required"}, "lease": null, "resource": null},
+                "code": "adapter_required"
+            });
+            (409, body)
+        })?;
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let exit = run_at_url(
+            &args(&[
+                "lease",
+                "request",
+                "--tag",
+                "mac.go-test",
+                "--duration",
+                "5m",
+                "--no-wait",
+                "--request-id",
+                "req-cmd-01",
+                "--requester-id",
+                "tester",
+                "--json",
+            ]),
+            &mut out,
+            &mut err,
+            &fixture.url,
+            "",
+        );
+        fixture.finish()?;
+        assert_eq!(exit, 5);
+        let out_str = String::from_utf8(out)?;
+        assert_eq!(
+            out_str,
+            "{\"version\":1,\"type\":\"response\",\"op\":\"lease.acquire\",\"request_id\":\"req-cmd-01\",\"state\":\"error\",\"data\":{\"lease\":null,\"request\":{\"outcome_code\":\"adapter_required\",\"request_id\":\"req-cmd-01\",\"state\":\"refused\"},\"resource\":null},\"code\":\"adapter_required\"}\n"
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&out_str)?;
+        assert_eq!(
+            parsed,
+            json!({
+                "version": 1,
+                "type": "response",
+                "op": "lease.acquire",
+                "request_id": "req-cmd-01",
+                "state": "error",
+                "data": {
+                    "request": {
+                        "request_id": "req-cmd-01",
+                        "state": "refused",
+                        "outcome_code": "adapter_required"
+                    },
+                    "lease": null,
+                    "resource": null
+                },
+                "code": "adapter_required"
+            })
+        );
+        assert_eq!(
+            String::from_utf8(err)?,
+            "curator-lease: adapter_required: command-mode acquisition is unavailable; choose a configured manual pool ('curator-lease pool list')\n"
+        );
+    }
+
+    // 4. `request_timed_out` preserves exit 4 with canonical stdout and empty stderr.
+    {
+        let fixture = common::HttpFixture::new(|r| {
+            let body = json!({
+                "version": 1,
+                "type": "response",
+                "op": r.body["op"],
+                "request_id": r.body["request_id"],
+                "state": "error",
+                "data": {"request": {"request_id": "req-to-01", "state": "timed_out", "outcome_code": "request_timed_out"}, "lease": null, "resource": null},
+                "code": "request_timed_out"
+            });
+            (409, body)
+        })?;
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let exit = run_at_url(
+            &args(&["lease", "wait", "--request-id", "req-to-01", "--json"]),
+            &mut out,
+            &mut err,
+            &fixture.url,
+            "",
+        );
+        fixture.finish()?;
+        assert_eq!(exit, 4);
+        assert!(err.is_empty());
+        let out_str = String::from_utf8(out)?;
+        assert_eq!(
+            out_str,
+            "{\"version\":1,\"type\":\"response\",\"op\":\"lease.wait\",\"request_id\":\"req-to-01\",\"state\":\"error\",\"data\":{\"lease\":null,\"request\":{\"outcome_code\":\"request_timed_out\",\"request_id\":\"req-to-01\",\"state\":\"timed_out\"},\"resource\":null},\"code\":\"request_timed_out\"}\n"
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&out_str)?;
+        assert_eq!(
+            parsed,
+            json!({
+                "version": 1,
+                "type": "response",
+                "op": "lease.wait",
+                "request_id": "req-to-01",
+                "state": "error",
+                "data": {
+                    "request": {
+                        "request_id": "req-to-01",
+                        "state": "timed_out",
+                        "outcome_code": "request_timed_out"
+                    },
+                    "lease": null,
+                    "resource": null
+                },
+                "code": "request_timed_out"
+            })
+        );
+    }
     Ok(())
 }
 

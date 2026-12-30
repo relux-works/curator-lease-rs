@@ -82,7 +82,7 @@ fn diagnostic_line(response: &WireResponse, exit_code: i32) -> Option<String> {
             None => "wait_timeout exceeds pool max_wait; run 'curator-lease pool list' to inspect pool limits".into(),
         },
         "adapter_required" => {
-            "command-mode pools require an adapter; choose a manual pool ('curator-lease pool list')".into()
+            "command-mode acquisition is unavailable; choose a configured manual pool ('curator-lease pool list')".into()
         }
         "pool_disabled" => {
             "all resources in pool are disabled; inspect with 'curator-lease resource list'".into()
@@ -137,7 +137,9 @@ fn diagnostic_line(response: &WireResponse, exit_code: i32) -> Option<String> {
             "lease.status" => {
                 "usage: curator-lease lease status (--id <lease-id> | --request-id <id>) --json".into()
             }
-            "cli" => "unknown command or invalid flags; run 'curator-lease --help'".into(),
+            "cli" => {
+                "unknown command or invalid flags; use canonical subcommands such as 'lease request', 'resource list', or 'lease status' (run 'curator-lease --help')".into()
+            }
             _ => "run 'curator-lease --help' for usage".into(),
         },
         _ => "run 'curator-lease --help' for usage".into(),

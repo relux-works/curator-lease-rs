@@ -749,6 +749,7 @@ fn c1_05_eviction_hooks_deliver_and_fail_closed() -> TestResult {
     callbacks.insert(
         "notify-cb".to_owned(),
         vec![
+            "/bin/sh".to_owned(),
             script.to_string_lossy().into_owned(),
             out.to_string_lossy().into_owned(),
         ],
